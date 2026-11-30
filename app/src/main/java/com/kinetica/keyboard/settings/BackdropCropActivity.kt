@@ -1,6 +1,5 @@
 package com.kinetica.keyboard.settings
 
-import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.ViewGroup
@@ -53,7 +52,7 @@ class BackdropCropActivity : AppCompatActivity() {
                 ?: BackdropCrop.opening(stored, image.width, image.height, keyboardAspect(i == LANDSCAPE))
         }
         shown = savedInstanceState?.getInt(SHOWN_KEY)
-            ?: if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) LANDSCAPE else PORTRAIT
+            ?: if (ScreenOrientation.landscape(resources.configuration, prefs)) LANDSCAPE else PORTRAIT
 
         crop = BackdropCropView(this, image).apply { frame = frames[shown]!! }
         val pad = (16 * resources.displayMetrics.density).toInt()

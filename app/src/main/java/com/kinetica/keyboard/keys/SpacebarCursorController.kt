@@ -55,6 +55,15 @@ class SpacebarCursorController(
     private var inSpacelessZone = false
     private var slideLocked = false
 
+    /**
+     * Whether a vertical swipe on the spacebar is bound to a shortcut. With one bound, a touch
+     * that heads more up or down than sideways never arms the slide, so its drift moves no cursor
+     * before the lift fires the shortcut. Without one, any 8dp sideways arms it, as before
+     * (upstream Kinetica 3.2).
+     */
+    var verticalSwipeBound = false
+    private var startY = 0f
+
     /** Whether this touch has become a cursor slide, which ends it as a chord trigger. */
     val sliding: Boolean get() = cursorMode
 
@@ -77,9 +86,10 @@ class SpacebarCursorController(
      * word, and a cursor step there abandons the word being drawn (owner report, 2026-10-19). It
      * lifts as a space, however far it travelled.
      */
-    fun onDown(x: Float, keyLeft: Float = 0f, keyWidth: Float = 0f, lockSlide: Boolean = false) {
+    fun onDown(x: Float, keyLeft: Float = 0f, keyWidth: Float = 0f, lockSlide: Boolean = false, y: Float = 0f) {
         slideLocked = lockSlide
         startX = x
+        startY = y
         anchorX = x
         cursorMode = false
         stepped = false
@@ -88,10 +98,12 @@ class SpacebarCursorController(
             spacelessZone && keyWidth > 0f && x < keyLeft + keyWidth * SPACELESS_FRACTION
     }
 
-    fun onMove(x: Float) {
+    fun onMove(x: Float, y: Float = startY) {
         maxTravel = maxOf(maxTravel, abs(x - startX))
         if (slideLocked) return
-        if (!cursorMode && abs(x - startX) >= ENTER_SLIDE_DP * density) {
+        if (!cursorMode && abs(x - startX) >= ENTER_SLIDE_DP * density &&
+            !(verticalSwipeBound && abs(y - startY) > abs(x - startX))
+        ) {
             cursorMode = true
             anchorX = x
         }

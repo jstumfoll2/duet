@@ -27,9 +27,11 @@ object AutoCapitalization {
      * and in Spanish loanwords, so the rule must not fire there.
      *
      * Applied to the word as a unit, so "in" is left alone but the "i" of "i.e." becomes "I",
-     * the accepted cost of the rule and what other keyboards do too.
+     * the accepted cost of the rule and what other keyboards do too. [on] is Capitalize
+     * English I (upstream Kinetica 3.2): off, every word comes back as written.
      */
-    fun forWord(word: String, lang: String, wordLang: String = lang): String = when {
+    fun forWord(word: String, lang: String, wordLang: String = lang, on: Boolean = true): String = when {
+        !on -> word
         lang == "en" && word.length == 1 && (word[0] == 'i' || word[0] == 'I') -> "I"
         (lang == "en" || wordLang == "en") && isPronounContraction(word) -> "I" + word.substring(1)
         else -> word

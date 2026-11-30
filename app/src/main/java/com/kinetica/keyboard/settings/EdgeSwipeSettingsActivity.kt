@@ -36,7 +36,8 @@ class EdgeSwipeSettingsActivity : AppCompatActivity() {
     private lateinit var hint: TextView
 
     // The key is typed, so any key of any board can carry one, the symbol pages' included; the
-    // keys that type nothing are buttons. The spacebar is absent: its slide owns cursor movement.
+    // keys that type nothing are buttons. The spacebar takes up and down only: its slide owns
+    // sideways movement, so a sideways binding there never fires (upstream Kinetica 3.2).
     // Letters accept all four directions, but left/right on a letter competes with short typing
     // swipes, so the defaults use only up and down.
     private val specialLabels = mapOf(
@@ -44,6 +45,7 @@ class EdgeSwipeSettingsActivity : AppCompatActivity() {
         "backspace" to R.string.shortcut_key_backspace,
         "shift" to R.string.shortcut_key_shift,
         "mode" to R.string.shortcut_key_mode,
+        "space" to R.string.shortcut_key_space,
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -212,7 +214,7 @@ class EdgeSwipeSettingsActivity : AppCompatActivity() {
         val directions = EdgeSwipeBinding.Direction.values()
 
         // A key that types nothing is chosen by its button; typing in the field un-chooses it.
-        var special: String? = existing?.keyId?.takeIf { it in EdgeSwipeBindings.SPECIAL_KEY_IDS }
+        var special: String? = existing?.keyId?.takeIf { it in specialLabels }
         val keyField = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             isSingleLine = true
@@ -331,6 +333,10 @@ class EdgeSwipeSettingsActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             val direction = directions[dirSpinner.selectedItemPosition]
+            if (EdgeSwipeBindings.refused(keyId, direction)) {
+                keyField.error = getString(R.string.edge_swipe_space_vertical)
+                return@setOnClickListener
+            }
             // One action per (key, direction): assignment replaces any
             // previous binding, and editing frees the old slot.
             val next = current()

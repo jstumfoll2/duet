@@ -791,4 +791,39 @@
     <string name="notice_name_select">Selezione</string>
     <string name="pref_spell_learned_words_title">Il correttore conosce le parole imparate</string>
     <string name="pref_spell_learned_words_summary">Quando Duet è il correttore ortografico di sistema, le parole che la tastiera ha imparato da te sono considerate corrette nelle altre app. Disattivato di base, perché qualsiasi app può chiedere al correttore se una parola è nota</string>
+    <!-- Upstream Kinetica 3.1 and 3.2 -->
+    <string name="pref_capitalize_i_title">I inglese maiuscola</string>
+    <string name="pref_capitalize_i_summary">i, i\'m e i\'d scritti come I, I\'m e I\'d. Se disattivato, come li scrivi</string>
+    <string name="pref_shift_tap_recases_title">Maiuscolo cambia le maiuscole di una parola</string>
+    <string name="pref_shift_tap_recases_summary">Con il cursore dentro una parola, o del testo selezionato, un tocco su maiuscolo la rende minuscola, Iniziale maiuscola, MAIUSCOLA a turno. Altrove maiuscolo funziona come prima</string>
+    <string name="pref_hold_menu_on_lift_title">Apri il menu della pressione lunga al rilascio</string>
+    <string name="pref_hold_menu_on_lift_summary">Una pressione oltre la durata apre il menu quando sollevi il dito, poi un tocco sceglie. Scorrere via prima lo annulla. Permette una durata molto breve</string>
+    <string name="shortcut_key_space">Spazio</string>
+    <string name="action_stamp">Data e ora</string>
+    <string name="notice_stamp">Data e ora</string>
+    <string name="pref_square_as_landscape_title">Schermi quasi quadrati con le misure orizzontali</string>
+    <string name="pref_square_as_landscape_summary">Un telefono aperto tenuto in verticale, quasi quadrato e di almeno 600 dp sul lato corto, usa le misure e l\'altezza orizzontali</string>
+    <string name="pref_date_style_title">Scorciatoia data</string>
+    <string name="pref_group_datetime_title">Formati di data e ora</string>
+    <string name="pref_group_datetime_summary">Come le scorciatoie data, ora, e data e ora scrivono il momento</string>
+    <string name="pref_time_style_title">Scorciatoia ora</string>
+    <string name="pref_stamp_style_title">Scorciatoia data e ora</string>
+    <string name="pref_now_pattern_title">Formato personalizzato</string>
+    <string name="pref_now_pattern_help">YYYY anno, YY due cifre. MM mese, M senza lo zero. DD giorno, D. HH ora da 00 a 23, H. hh ora da 01 a 12, h, con A per AM o PM. mm minuti, ss secondi. Il testo tra \'apici\' è scritto così com\'è. Le cifre sono sempre da 0 a 9</string>
+    <string name="pref_now_pattern_none">Non impostato: si usa il primo formato della lista</string>
+    <string name="pref_now_pattern_preview">Adesso: %1$s</string>
+    <string name="pref_now_problem_empty">Scrivi un formato. Fino ad allora si usa il primo formato della lista</string>
+    <string name="pref_now_problem_no_field">Nessuna data od ora: si usa il primo formato della lista</string>
+    <string name="pref_now_problem_letters">Alcune lettere non sono un campo e sono scritte così come sono. Metti il testo tra \'apici\'</string>
+    <string name="pref_now_problem_twelve_hour">hh senza A: le 9 di mattina e le 9 di sera si leggono uguali</string>
+    <string name="pref_now_problem_open_quote">Un apice non è chiuso: il resto è scritto così com\'è</string>
+    <string name="dict_words_capitals_only">Solo maiuscole</string>
+    <string name="dict_word_lowercase_checked">Minuscole le spuntate</string>
+    <string name="dict_words_order_hint">Ordine</string>
+    <string name="edge_swipe_space_vertical">Lo spazio accetta uno scorrimento in su o in giù: di lato sposta il cursore</string>
+    <plurals name="dict_words_lowercased">
+        <item quantity="one">%d parola di nuovo in minuscolo</item>
+        <item quantity="other">%d parole di nuovo in minuscolo</item>
+        <item quantity="many">%d parole di nuovo in minuscolo</item>
+    </plurals>
 </resources>

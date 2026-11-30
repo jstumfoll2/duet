@@ -21,4 +21,6 @@ data class UserWord(
     val updatedAt: Long,
     val display: String? = null,
     @ColumnInfo(defaultValue = "0") val caseVotes: Int = 0,
+    /** When the word was first learned, for the learned-words list's order (upstream Kinetica 3.2). */
+    @ColumnInfo(defaultValue = "0") val addedAt: Long = 0,
 )

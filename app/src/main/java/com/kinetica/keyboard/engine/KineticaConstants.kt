@@ -434,8 +434,22 @@ object KineticaConstants {
 
     /** Score factor for a hand-over stepping back [backMs]: 1 inside the allowance. */
     fun handoverKeep(backMs: Long): Float {
-        val x = handoverExcess(backMs)
-        return if (x == 0f) 1f else Math.pow(HANDOVER_CHARGE_KEEP.toDouble(), x.toDouble()).toFloat()
+        val n = backMs - HANDOVER_ALLOWANCE_MS
+        if (n <= 0L) return 1f
+        if (n < HANDOVER_KEEPS.size) return HANDOVER_KEEPS[n.toInt()]
+        return handoverKeepFormula(backMs)
+    }
+
+    private fun handoverKeepFormula(backMs: Long): Float =
+        Math.pow(HANDOVER_CHARGE_KEEP.toDouble(), handoverExcess(backMs).toDouble()).toFloat()
+
+    /**
+     * [handoverKeep] per ms past the allowance, up to HANDOVER_CHARGE_MAX_MS, which the beam never
+     * passes: read per child state, 0.6 ns on the JVM against 19 ns for `Math.pow` (upstream
+     * Kinetica 3.2). Filled from the formula itself, so every entry is bit-identical to it.
+     */
+    private val HANDOVER_KEEPS = FloatArray((HANDOVER_CHARGE_MAX_MS - HANDOVER_ALLOWANCE_MS + 1).toInt()) { n ->
+        if (n == 0) 1f else handoverKeepFormula(HANDOVER_ALLOWANCE_MS + n)
     }
 
     /**

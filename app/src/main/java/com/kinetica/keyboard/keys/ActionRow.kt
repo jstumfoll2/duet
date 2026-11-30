@@ -39,6 +39,7 @@ object ActionRow {
         EditorAction.EXPANDIFY,
         EditorAction.DATE,
         EditorAction.TIME,
+        EditorAction.STAMP,
         EditorAction.ENTER,
         EditorAction.COPY_LINE,
         EditorAction.CUT_LINE_AFTER,
@@ -105,6 +106,7 @@ object ActionRow {
         EditorAction.EXPANDIFY -> "»"
         EditorAction.DATE -> "▦"              // a grid, as a calendar page
         EditorAction.TIME -> "◷"              // a clock face with one quarter marked
+        EditorAction.STAMP -> "▦◷"            // the date's glyph and the time's
         EditorAction.ENTER -> "⏎"             // the return symbol
         EditorAction.COPY_LINE -> "≡"         // lines of text
         EditorAction.CUT_LINE_AFTER -> "✂↓"
@@ -313,7 +315,7 @@ object ActionRow {
         EditorAction.CLIPBOARD, EditorAction.VOICE, EditorAction.FIX_SENTENCE -> null
         EditorAction.UNDO, EditorAction.REDO, EditorAction.PASTE, EditorAction.COPY,
         EditorAction.CUT, EditorAction.SELECT_ALL, EditorAction.RETYPE, EditorAction.EXPANDIFY,
-        EditorAction.DATE, EditorAction.TIME, EditorAction.ENTER, EditorAction.COPY_LINE,
+        EditorAction.DATE, EditorAction.TIME, EditorAction.STAMP, EditorAction.ENTER, EditorAction.COPY_LINE,
         EditorAction.CUT_LINE_AFTER, EditorAction.CUT_LINE_BEFORE,
         EditorAction.CLEAN_LINKS,
         EditorAction.TAB, EditorAction.ESCAPE, EditorAction.FORWARD_DELETE, EditorAction.HOME,

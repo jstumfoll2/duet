@@ -105,6 +105,7 @@ class KeyboardPrefsFragment : PreferenceFragmentCompat() {
         wireBackdrop()
         wireFingerOffsetsReset()
         wireSizePreview()
+        wireNowFormats()
         showVersion()
     }
 
@@ -206,6 +207,65 @@ class KeyboardPrefsFragment : PreferenceFragmentCompat() {
     /** The screen's size preview: Size and layout has one, and the suggestion bar's screen its own. */
     private fun sizePreview(): SizePreviewPreference? =
         SIZE_PREVIEW_KEYS.firstNotNullOfOrNull { findPreference<SizePreviewPreference>(it) }
+
+    /** The three now actions' rows; a pattern row shows only under Custom (upstream Kinetica 3.1). */
+    private fun wireNowFormats() {
+        val rows = listOf(
+            Prefs.DATE_STYLE to Prefs.DATE_PATTERN,
+            Prefs.TIME_STYLE to Prefs.TIME_PATTERN,
+            Prefs.STAMP_STYLE to Prefs.STAMP_PATTERN,
+        )
+        for ((listKey, patternKey) in rows) {
+            val list = findPreference<ListPreference>(listKey) ?: continue
+            val pattern = findPreference<EditTextPreference>(patternKey) ?: continue
+            list.setOnPreferenceChangeListener { _, value ->
+                pattern.isVisible = value == NowPreset.CUSTOM.value
+                true
+            }
+            pattern.isVisible = list.value == NowPreset.CUSTOM.value
+            pattern.summaryProvider = Preference.SummaryProvider<EditTextPreference> { p ->
+                val t = p.text
+                if (t.isNullOrEmpty()) getString(R.string.pref_now_pattern_none) else nowPreview(t)
+            }
+            pattern.setOnBindEditTextListener { edit -> addNowPreview(edit) }
+        }
+    }
+
+    /** `pattern` written for this moment, and its warning on a second line if it has one. */
+    private fun nowPreview(pattern: String): String {
+        val problem = NowPattern.problem(pattern)
+        val shown = if (problem?.blocking == true) "" else NowPattern.format(pattern, java.time.LocalDateTime.now())
+        val lines = listOfNotNull(
+            shown.takeIf { it.isNotEmpty() }?.let { getString(R.string.pref_now_pattern_preview, it) },
+            problem?.let { getString(nowProblemText(it)) },
+        )
+        return lines.joinToString("\n")
+    }
+
+    private fun nowProblemText(problem: NowPattern.Problem): Int = when (problem) {
+        NowPattern.Problem.EMPTY -> R.string.pref_now_problem_empty
+        NowPattern.Problem.NO_FIELD -> R.string.pref_now_problem_no_field
+        NowPattern.Problem.LETTERS_AS_TEXT -> R.string.pref_now_problem_letters
+        NowPattern.Problem.TWELVE_HOUR_NO_MARK -> R.string.pref_now_problem_twelve_hour
+        NowPattern.Problem.OPEN_QUOTE -> R.string.pref_now_problem_open_quote
+    }
+
+    /** A line under the dialog's field, rewritten on every keystroke. */
+    private fun addNowPreview(edit: android.widget.EditText) {
+        val box = edit.parent as? ViewGroup ?: return
+        val line = TextView(edit.context)
+        line.setPadding(edit.paddingLeft, edit.paddingTop, edit.paddingRight, 0)
+        box.addView(line, box.indexOfChild(edit) + 1)
+        fun show() {
+            line.text = nowPreview(edit.text?.toString().orEmpty())
+        }
+        edit.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) = show()
+        })
+        show()
+    }
 
     /** The size sliders persist while the thumb moves, so the preview follows it. */
     private fun wireSizePreview() {

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string-array name="popup_shape_entries">
         <item>Riga singola</item>
         <item>3 x 3</item>
@@ -131,5 +131,31 @@
         <item>QWERTZ (Y e Z scambiate)</item>
         <item>QZERTY (Z e W scambiate)</item>
         <item>AZERTY (disposizione francese)</item>
+    </string-array>
+    <string-array name="date_style_entries" tools:ignore="TypographyDashes">
+        <item>Come la scrive il telefono</item>
+        <item>ISO, 2025-12-31</item>
+        <item>2025 12 31</item>
+        <item>31.12.2025</item>
+        <item>20251231</item>
+        <item>Personalizzato</item>
+    </string-array>
+    <string-array name="time_style_entries">
+        <item>Come la scrive il telefono</item>
+        <item>23:59</item>
+        <item>23:59:30</item>
+        <item>235930</item>
+        <item>Personalizzato</item>
+    </string-array>
+    <string-array name="stamp_style_entries" tools:ignore="TypographyDashes">
+        <item>2025-12-31 23:59:30</item>
+        <item>20251231-235930</item>
+        <item>Personalizzato</item>
+    </string-array>
+    <string-array name="dict_words_order_entries">
+        <item>Più usate</item>
+        <item>Dalla A alla Z</item>
+        <item>Aggiunte di recente</item>
+        <item>Usate di recente</item>
     </string-array>
 </resources>

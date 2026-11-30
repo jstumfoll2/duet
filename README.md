@@ -544,6 +544,15 @@ Everything below comes from Kinetica and works the same in Duet.
   `main_<code>.combined` file for your language from
   [aosp-dictionaries](https://codeberg.org/Helium314/aosp-dictionaries) under `wordlists/`.
 - **Search the settings** with the icon at the top; it knows several words for each setting.
+- **Date and time shortcuts your way.** Suggestion bar > *Date and time formats* picks how the
+  date, time and date-and-time shortcuts write the moment: the phone's format, ISO, or your own
+  pattern (`YYYY-MM-DD`, `HH:mm`) with a live preview.
+- **Learned words, sorted.** The learned-words list sorts by most used, A to Z, newest added or last
+  used, and *Capitals only* lists the words with a learned capital so a wrong one can be lowercased.
+- **Small switches, all off by default:** *Shift tap changes a word's case* (cursor inside a word or
+  text selected), *Open the long-press menu on lift*, and a spacebar swipe up or down as a shortcut
+  (Shortcuts > Swipe shortcuts > Spacebar). *Capitalize English I* has its own switch, and an
+  unfolded foldable held upright takes the landscape sizes (*Square screens use landscape sizes*).
 
 ## Build and test
 

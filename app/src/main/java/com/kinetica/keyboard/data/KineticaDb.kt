@@ -25,7 +25,7 @@ abstract class KineticaDb : RoomDatabase() {
 
     companion object {
         /** The schema version. A file from a newer Duet is handled by [DbDowngrade]. */
-        const val VERSION = 7
+        const val VERSION = 8
 
         private const val NAME = "user_dict.db"
 
@@ -119,6 +119,18 @@ abstract class KineticaDb : RoomDatabase() {
             }
         }
 
+        /**
+         * v7 -> v8: when a learned word was added, for the list's sort (upstream Kinetica 3.2). No
+         * row kept the date, so an existing one takes its last learn, the nearest there is. The
+         * default matches the entity's.
+         */
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_words ADD COLUMN addedAt INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE user_words SET addedAt = updatedAt")
+            }
+        }
+
         fun get(context: Context): KineticaDb =
             instance ?: synchronized(this) {
                 instance ?: build(context.applicationContext).also { instance = it }
@@ -130,7 +142,7 @@ abstract class KineticaDb : RoomDatabase() {
             val kept = DbDowngrade.setAside(app, NAME, VERSION)
             val builder = Room.databaseBuilder(app, KineticaDb::class.java, NAME).addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
-                MIGRATION_6_7,
+                MIGRATION_6_7, MIGRATION_7_8,
             )
             if (kept != null) {
                 builder.addCallback(object : Callback() {

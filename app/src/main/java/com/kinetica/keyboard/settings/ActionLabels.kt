@@ -25,6 +25,7 @@ object ActionLabels {
         EditorAction.ONE_HANDED -> R.string.action_one_handed
         EditorAction.DATE -> R.string.action_date
         EditorAction.TIME -> R.string.action_time
+        EditorAction.STAMP -> R.string.action_stamp
         EditorAction.ENTER -> R.string.action_enter
         EditorAction.COPY_LINE -> R.string.action_copy_line
         EditorAction.CLEAN_LINKS -> R.string.action_clean_links
@@ -92,6 +93,7 @@ object ActionLabels {
         EditorAction.EXPANDIFY -> R.string.notice_expand
         EditorAction.DATE -> R.string.notice_date
         EditorAction.TIME -> R.string.notice_time
+        EditorAction.STAMP -> R.string.notice_stamp
         EditorAction.ENTER -> R.string.notice_enter
         EditorAction.COPY_LINE -> R.string.notice_copy_line
         EditorAction.CUT_LINE_AFTER, EditorAction.CUT_LINE_BEFORE -> R.string.notice_cut_line
