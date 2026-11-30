@@ -110,6 +110,14 @@ internal fun opensOnNumpad(restarting: Boolean, enabled: Boolean, numeric: Boole
 internal fun opensOnLetters(restarting: Boolean, enabled: Boolean, onLetters: Boolean): Boolean =
     enabled && !restarting && !onLetters
 
+/**
+ * Whether a field opening ends caps lock: the same switch as the letters page, so a new field
+ * starts as the keyboard does (upstream Kinetica 3.1, their #60). A restart is the same field,
+ * and keeps the lock.
+ */
+internal fun endsCapsLockOnStart(restarting: Boolean, enabled: Boolean, capsLock: Boolean): Boolean =
+    enabled && !restarting && capsLock
+
 /** The symbol pages a space may leave ([lettersAfterSpace]), by layout name. */
 internal val SYMBOL_PAGES = com.kinetica.keyboard.layout.SymbolRows.PAGES
 

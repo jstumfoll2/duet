@@ -271,6 +271,12 @@ class KeyboardView @JvmOverloads constructor(
 
     /** Active edge-swipe shortcut set; swapped live on preference changes. */
     var edgeSwipeBindings: EdgeSwipeBindings = EdgeSwipeBindings.DEFAULTS
+        set(value) {
+            field = value
+            spaceController.verticalSwipeBound =
+                value.outputFor("space", EdgeSwipeBinding.Direction.UP) != null ||
+                value.outputFor("space", EdgeSwipeBinding.Direction.DOWN) != null
+        }
 
     /**
      * Cells for the ?123 hold menu, ordered and filtered by the service. Empty falls back to
@@ -280,6 +286,23 @@ class KeyboardView @JvmOverloads constructor(
 
     /** Threshold for long-press alternates on tap-dispatched keys. */
     var longPressMs = 500L
+
+    /**
+     * The long-press menu opens at the lift of an armed hold and stays open for a tap
+     * ([LiftMenu], upstream Kinetica 3.2); never elevated above the view, since a tap must reach it.
+     */
+    var holdMenuOnLift = false
+        set(value) {
+            field = value
+            if (!value) liftMenu.clear()
+        }
+
+    private val liftMenu = LiftMenu()
+
+    // A menu opened at a lift, waiting for a tap: the route and key its touch takes over.
+    private var stickyPopup = false
+    private var stickyRoute = ROUTE_NONE
+    private var stickyKeyIdx = -1
 
     /** ?123 lead-in before a letter tap counts as a chord. See the interaction table. */
     var chordArmMs = CHORD_ARM_MS_DEFAULT
@@ -464,6 +487,7 @@ class KeyboardView @JvmOverloads constructor(
 
     private val trailRenderer = TrailRenderer(density)
     private val burstRenderer = BurstRenderer(density)
+    private val trailLeadIn = TrailLeadIn(MAX_POINTERS, TRAIL_LEAD_IN_POINTS, density)
     private val sparkRenderer = SparkRenderer(density).also { trailRenderer.sparks = it }
     private val keyWake = KeyWake()
     private val wakePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -1436,6 +1460,7 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun handleDown(pid: Int, touchX: Float, touchY: Float, t: Long) {
         val l = layout ?: return
+        if (stickyPopup && takeStickyTouch(pid, touchX, touchY)) return
         val spaceY = spaceUnderGap(touchX, touchY)
         val y = spaceY ?: letterUnderGap(touchY)
         var x = touchX
@@ -1501,6 +1526,7 @@ class KeyboardView @JvmOverloads constructor(
                 val stream = engine?.streamIdOf(pid)
                 if (stream != null && !zenMode && trailsEnabled && chord == null) {
                     trailRenderer.startStream(stream)
+                    trailLeadIn.begin(pid, x, y, t)
                     // The board's own letter code: a Cyrillic key's char minus 'a' runs past the array.
                     val code = key?.letterCode?.takeIf { it in letterCenterX.indices }
                     if (code != null) {
@@ -1527,7 +1553,7 @@ class KeyboardView @JvmOverloads constructor(
                 )
                 if (spaceSlideLocked) DecodeTrace.log { "  space slide locked mid-word since=${t - lastEngineUpTime}ms" }
                 val r = keyRects.getOrNull(keyIdx)
-                spaceController.onDown(x, r?.left ?: 0f, r?.width() ?: 0f, spaceSlideLocked)
+                spaceController.onDown(x, r?.left ?: 0f, r?.width() ?: 0f, spaceSlideLocked, y)
                 if (chordLabelsEnabled) {
                     holdHandler.postDelayed(spaceLabelRunnable, maxOf(spaceChordArmMs, SPACE_LABEL_MIN_DELAY_MS))
                 }
@@ -1608,7 +1634,12 @@ class KeyboardView @JvmOverloads constructor(
         downTimeByPointer[pid] = t
         digitDuringSwipe[pid] = false
         markOverlap(pid)
-        engine?.streamIdOf(pid)?.let { if (!zenMode && trailsEnabled) trailRenderer.startStream(it) }
+        engine?.streamIdOf(pid)?.let {
+            if (!zenMode && trailsEnabled) {
+                trailRenderer.startStream(it)
+                trailLeadIn.begin(pid, x, y, t)
+            }
+        }
     }
 
     /**
@@ -1664,7 +1695,12 @@ class KeyboardView @JvmOverloads constructor(
         peakDyByPointer[pid] = 0f
         downTimeByPointer[pid] = t
         markOverlap(pid)
-        engine?.streamIdOf(pid)?.let { if (!zenMode && trailsEnabled) trailRenderer.startStream(it) }
+        engine?.streamIdOf(pid)?.let {
+            if (!zenMode && trailsEnabled) {
+                trailRenderer.startStream(it)
+                trailLeadIn.begin(pid, x, y, t)
+            }
+        }
     }
 
     /** The triggers armed at [t], `?123` first: each rests in place past its own lead-in. */
@@ -1785,6 +1821,64 @@ class KeyboardView @JvmOverloads constructor(
             DecodeTrace.log { "  touch hold refused reason=other-thumb key=${key.output}" }
             return
         }
+        if (holdMenuOnLift) {
+            liftMenu.arm(pid, keyIdx, downXByPointer[pid], downYByPointer[pid])
+            DecodeTrace.log { "  touch hold armed key=${key.output}" }
+            return
+        }
+        openHoldMenu(pid, keyIdx)
+    }
+
+    /**
+     * An armed hold lifted: its menu opens and stays for a tap. False when nothing opened (a
+     * swipe after all), and the lift goes on as one.
+     */
+    private fun openAtLift(pid: Int, keyIdx: Int): Boolean {
+        openHoldMenu(pid, keyIdx)
+        val p = popup
+        if (p == null || popupPointer != pid) return false
+        // The thumb is up: no cell is chosen until a tap, and the hold that edits a list cannot run.
+        cancelEditHold()
+        p.selected = -1
+        stickyPopup = true
+        stickyRoute = routeByPointer[pid]
+        stickyKeyIdx = keyIdx
+        popupPointer = -1
+        routeByPointer[pid] = ROUTE_NONE
+        DecodeTrace.log { "  touch hold opened on lift key=${layout?.keys?.getOrNull(keyIdx)?.output}" }
+        invalidate()
+        return true
+    }
+
+    /**
+     * A touch while a menu opened at a lift is up. Inside it, the touch picks as a slide does: its
+     * lift sends the cell. Outside, the menu closes and the touch does nothing else.
+     */
+    private fun takeStickyTouch(pid: Int, x: Float, y: Float): Boolean {
+        val p = popup
+        stickyPopup = false
+        if (p == null) return false
+        if (!p.rect.contains(x, y)) {
+            dismissPopup()
+            routeByPointer[pid] = ROUTE_NONE
+            downKeyByPointer[pid] = -1
+            DecodeTrace.log { "  touch hold menu closed by a touch outside" }
+            return true
+        }
+        routeByPointer[pid] = stickyRoute
+        popupPointer = pid
+        downKeyByPointer[pid] = stickyKeyIdx
+        downXByPointer[pid] = x
+        downYByPointer[pid] = y
+        updatePopupSelection(x, y)
+        return true
+    }
+
+    private fun openHoldMenu(pid: Int, keyIdx: Int) {
+        val l = layout ?: return
+        if (keyIdx !in l.keys.indices) return
+        val key = l.keys[keyIdx]
+        val route = routeByPointer[pid]
         when {
             key.type == KeyType.MODE_SYMBOLS && route == ROUTE_SPECIAL -> {
                 routeByPointer[pid] = ROUTE_MODE_HOLD
@@ -1918,7 +2012,7 @@ class KeyboardView @JvmOverloads constructor(
         // their commit test is a lift inside this rect.
         val desiredTop = anchor.top - h - 8f * density
         val top = desiredTop.coerceAtLeast(margin)
-        val elevated = desiredTop < margin && !requireInside &&
+        val elevated = desiredTop < margin && !requireInside && !holdMenuOnLift &&
             showElevatedPopup(left, desiredTop, w, h)
         popup = PopupState(
             cells, RectF(left, top, left + w, top + h), cellW, selected,
@@ -1968,7 +2062,7 @@ class KeyboardView @JvmOverloads constructor(
         // the top may leave it, into the elevated window.
         val left = rawLeft.coerceIn(margin, (width - w - margin).coerceAtLeast(margin))
         val desiredTop = rawTop.coerceAtMost(height - h - margin)
-        val elevated = desiredTop < margin && showElevatedPopup(left, desiredTop, w, h)
+        val elevated = desiredTop < margin && !holdMenuOnLift && showElevatedPopup(left, desiredTop, w, h)
         val top = if (elevated) desiredTop else desiredTop.coerceAtLeast(margin)
         popup = PopupState(
             cells, RectF(left, top, left + w, top + h), cell, selected,
@@ -2012,6 +2106,7 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private fun dismissPopup() {
+        stickyPopup = false
         cancelEditHold()
         popupWindow?.dismiss()
         popupWindow = null
@@ -2090,6 +2185,7 @@ class KeyboardView @JvmOverloads constructor(
                     }
                 }
             }
+            if (liftMenu.onMove(pid, x, y, holdSlopPx)) DecodeTrace.log { "  touch hold disarmed, slid off" }
             maybeHandOverDigit(pid, x, y, ev.eventTime)
             maybeHandOverSpace(pid, x, y, ev.eventTime)
             when (routeByPointer[pid]) {
@@ -2099,7 +2195,7 @@ class KeyboardView @JvmOverloads constructor(
                 }
                 // After a spacebar chord the touch is spent: it neither slides nor arms again.
                 ROUTE_SPACE -> if (!spaceChordFired && !spaceRolled) {
-                    spaceController.onMove(x)
+                    spaceController.onMove(x, y)
                     if (spaceController.sliding && !spaceHoldMoved) {
                         spaceHoldMoved = true
                         dropChordLabels(ChordTrigger.SPACE)
@@ -2142,8 +2238,14 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun addTrailPoint(e: GestureEngine, pid: Int, x: Float, y: Float, t: Long) {
         if (zenMode || !trailsEnabled || !swipeLook.drawsTrail) return
-        if (!e.isSwipeCommitted(pid)) return
+        if (!e.isSwipeCommitted(pid)) {
+            // Not a swipe yet, and it may stay a tap: held, drawn from touch-down once it is one
+            // (upstream Kinetica 3.2).
+            trailLeadIn.hold(pid, x, y, t)
+            return
+        }
         val stream = e.streamIdOf(pid) ?: return
+        trailLeadIn.drain(pid) { hx, hy, ht -> trailRenderer.addPoint(stream, hx, hy, ht) }
         trailRenderer.addPoint(stream, x, y, t)
         ensureAnimating()
     }
@@ -2162,6 +2264,9 @@ class KeyboardView @JvmOverloads constructor(
                 edgeSwipeBindings, engine?.contactCount(pid) ?: 1,
             )
         }
+        // An armed hold's lift opens its menu instead of typing; the route is then spent, so the
+        // switch below runs nothing and the clean-up after it still does.
+        liftMenu.takeAtLift(pid).takeIf { it != -1 }?.let { openAtLift(pid, it) }
 
         when (routeByPointer[pid]) {
             ROUTE_ENGINE -> {
@@ -2193,12 +2298,21 @@ class KeyboardView @JvmOverloads constructor(
                 } else {
                     engine?.onPointerUp(pid, x, y, t)
                 }
+                trailLeadIn.drop(pid)
                 lastEngineUpTime = t
             }
             ROUTE_SPACE -> {
                 if (spaceRolled) {
                     Unit
-                } else if (spaceChordFired) spaceController.consume() else when (spaceController.onUp(t)) {
+                } else if (spaceChordFired) {
+                    spaceController.consume()
+                } else if (shortcut != null && !spaceController.sliding) {
+                    // A bound swipe up or down on the spacebar (upstream Kinetica 3.2): no space, no
+                    // double-space window. A slide already moved the cursor, so a sideways binding
+                    // never fires.
+                    spaceController.consume()
+                    listener?.onEdgeSwipe(shortcut)
+                } else when (spaceController.onUp(t)) {
                     SpacebarCursorController.Lift.SPACE -> dispatchTap(pid, t)
                     SpacebarCursorController.Lift.SPACELESS -> {
                         lastSpaceTime = t
@@ -2373,6 +2487,7 @@ class KeyboardView @JvmOverloads constructor(
      */
     private fun cancelPointer(pid: Int, t: Long) {
         if (pid == pendingHoldPid) cancelHold()
+        if (pid == liftMenu.armedPid) liftMenu.clear()
         DecodeTrace.log { "  touch ignored reason=system-cancelled route=${routeByPointer[pid]} key=${keyAtDown(pid)?.output}" }
         when (routeByPointer[pid]) {
             ROUTE_ENGINE -> {
@@ -2429,6 +2544,7 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private fun cancelActivePointers() {
+        liftMenu.clear()
         engine?.cancelAll()
         backspaceController.cancel()
         keyRepeat.cancel()
@@ -2457,6 +2573,7 @@ class KeyboardView @JvmOverloads constructor(
         java.util.Arrays.fill(downKeyByPointer, -1)
         pressedKeys.clear()
         trailRenderer.clear()
+        for (pid in 0 until MAX_POINTERS) trailLeadIn.drop(pid)
         burstRenderer.clear()
         sparkRenderer.clear()
         keyWake.clear()
@@ -2514,6 +2631,9 @@ class KeyboardView @JvmOverloads constructor(
         /** The stock spacing drawn on each side of a key, in dp; [keyGapPct] scales it. */
         const val KEY_GAP_DP = 2.5f
         const val MAX_POINTERS = 64
+
+        /** Samples a touch holds before the engine calls it a swipe ([TrailLeadIn]). */
+        const val TRAIL_LEAD_IN_POINTS = 64
         const val ROUTE_NONE = 0
         const val ROUTE_ENGINE = 1
         const val ROUTE_SPECIAL = 2

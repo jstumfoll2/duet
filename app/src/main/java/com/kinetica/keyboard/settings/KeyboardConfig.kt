@@ -46,6 +46,12 @@ data class KeyboardConfig(
     val autospace: Boolean,
     /** Capitalize the first word of a sentence. */
     val autoCapitalize: Boolean,
+    /** The English pronoun as `I`; see [Prefs.CAPITALIZE_I]. */
+    val capitalizeI: Boolean = Prefs.DEFAULT_CAPITALIZE_I,
+    /** A shift tap re-cases the word the cursor is in, or the selection; see [Prefs.SHIFT_TAP_RECASES]. */
+    val shiftTapRecases: Boolean = Prefs.DEFAULT_SHIFT_TAP_RECASES,
+    /** The long-press menu opens at the lift; see [Prefs.HOLD_MENU_ON_LIFT]. */
+    val holdMenuOnLift: Boolean = Prefs.DEFAULT_HOLD_MENU_ON_LIFT,
     val autospaceDelayMs: Long,
     val autospaceTapDelayMs: Long,
     /** The tap delay, floored so one letter never spaces quicker than a whole word. */
@@ -170,6 +176,10 @@ data class KeyboardConfig(
     val fieldKeys: Boolean,
     /** A number field opens on the number pad. */
     val numpadForNumbers: Boolean,
+    /** How the date, time and stamp actions write the moment (Settings > Date and time formats). */
+    val dateFormat: NowFormat = NowFormat.Phone,
+    val timeFormat: NowFormat = NowFormat.Phone,
+    val stampFormat: NowFormat = NowPreset.Kind.STAMP.resolve(null, null),
     /** Words per minute on the spacebar (TypingSpeed). */
     val typingSpeed: Boolean,
     /** Up to three languages decode as equals, weighted by what is being typed (LanguageMomentum). */
@@ -341,6 +351,9 @@ data class KeyboardConfig(
             autoCapitalize = prefs.getBoolean(
                 Prefs.AUTO_CAPITALIZE, Prefs.DEFAULT_AUTO_CAPITALIZE,
             ),
+            capitalizeI = prefs.getBoolean(Prefs.CAPITALIZE_I, Prefs.DEFAULT_CAPITALIZE_I),
+            shiftTapRecases = prefs.getBoolean(Prefs.SHIFT_TAP_RECASES, Prefs.DEFAULT_SHIFT_TAP_RECASES),
+            holdMenuOnLift = prefs.getBoolean(Prefs.HOLD_MENU_ON_LIFT, Prefs.DEFAULT_HOLD_MENU_ON_LIFT),
             autospaceDelayMs = swipeDelay,
             // Defaults to the swipe delay, not a literal, so a user who moved the old single
             // slider and never touches the new one sees no change.
@@ -495,6 +508,18 @@ data class KeyboardConfig(
             lettersAfterSpace = prefs.getBoolean(Prefs.LETTERS_AFTER_SPACE, Prefs.DEFAULT_LETTERS_AFTER_SPACE),
             fieldKeys = prefs.getBoolean(Prefs.FIELD_KEYS, Prefs.DEFAULT_FIELD_KEYS),
             numpadForNumbers = prefs.getBoolean(Prefs.NUMPAD_FOR_NUMBERS, Prefs.DEFAULT_NUMPAD_FOR_NUMBERS),
+            dateFormat = NowPreset.Kind.DATE.resolve(
+                prefs.getString(Prefs.DATE_STYLE, Prefs.DEFAULT_DATE_STYLE),
+                prefs.getString(Prefs.DATE_PATTERN, null),
+            ),
+            timeFormat = NowPreset.Kind.TIME.resolve(
+                prefs.getString(Prefs.TIME_STYLE, Prefs.DEFAULT_TIME_STYLE),
+                prefs.getString(Prefs.TIME_PATTERN, null),
+            ),
+            stampFormat = NowPreset.Kind.STAMP.resolve(
+                prefs.getString(Prefs.STAMP_STYLE, Prefs.DEFAULT_STAMP_STYLE),
+                prefs.getString(Prefs.STAMP_PATTERN, null),
+            ),
             typingSpeed = prefs.getBoolean(Prefs.TYPING_SPEED, Prefs.DEFAULT_TYPING_SPEED),
             noPrimary = prefs.getBoolean(Prefs.NO_PRIMARY, Prefs.DEFAULT_NO_PRIMARY),
             editFromMenu = prefs.getBoolean(Prefs.EDIT_FROM_MENU, Prefs.DEFAULT_EDIT_FROM_MENU),

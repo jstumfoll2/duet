@@ -67,10 +67,12 @@ enum class EditorAction(val output: String) {
     ONE_HANDED("${ACTION_PREFIX}one_handed"),
 
     /**
-     * Write today's date, or the time, at the cursor, in the phone's own format (#19).
+     * Write today's date, the time, or both (STAMP), at the cursor, in the format Settings >
+     * Date and time formats chooses: the phone's own by default (#19, upstream Kinetica 3.1).
      */
     DATE("${ACTION_PREFIX}date"),
     TIME("${ACTION_PREFIX}time"),
+    STAMP("${ACTION_PREFIX}stamp"),
 
     /** What the enter key does: a newline, or the field's own send or search. */
     ENTER("${ACTION_PREFIX}enter"),

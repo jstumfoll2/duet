@@ -101,7 +101,9 @@ import com.kinetica.keyboard.settings.KeyboardConfig
 import com.kinetica.keyboard.settings.LearningPrefs
 import com.kinetica.keyboard.settings.KeyboardHeights
 import com.kinetica.keyboard.settings.LookSets
+import com.kinetica.keyboard.settings.NowFormat
 import com.kinetica.keyboard.settings.Prefs
+import com.kinetica.keyboard.settings.ScreenOrientation
 import com.kinetica.keyboard.settings.SettingsActivity
 import com.kinetica.keyboard.settings.SettingsSynonyms
 import com.kinetica.keyboard.ui.BackdropCrop
@@ -1222,13 +1224,15 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
     private fun edgeToEdge(): Boolean =
         NavInsets.edgeToEdge(Build.VERSION.SDK_INT, applicationInfo.targetSdkVersion)
 
+    /** Landscape sizes: the phone turned, or an unfolded foldable's near-square screen ([ScreenOrientation]). */
     private fun isLandscape(): Boolean =
-        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        ScreenOrientation.landscape(resources.configuration, PreferenceManager.getDefaultSharedPreferences(this))
 
     /** Pushes the current [config] and editor-derived flags into the views. */
     private fun applyViewConfig() {
         val kv = keyboardView ?: return
         kv.zenMode = config.zenMode
+        kv.holdMenuOnLift = config.holdMenuOnLift
         // A swipe trail visually leaks what was typed, so a password field never draws
         // one. A no-learning field does: the trail shows the user their own thumb and is
         // gone in 250 ms. In peck mode swipes do nothing, so a trail would advertise a
@@ -1458,8 +1462,15 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         val s = attribute?.initialSelStart ?: -1
         val e = attribute?.initialSelEnd ?: -1
         setSelectionCache(s, e)
+        // Reset the keyboard in every new field: caps lock ends with the field it was set in
+        // (upstream Kinetica 3.1). Off, caps lock is the user's and stays.
+        if (endsCapsLockOnStart(restarting, config.lettersOnNewField, shift.state == ShiftState.State.CAPS_LOCK)) {
+            shift.endCapsLock()
+            keyboardView?.setShiftUppercase(shift.isShifted)
+            DecodeTrace.log { "  caps lock ended src=field" }
+        }
         // A field that asks for no sentence caps, an address above all, must not inherit the
-        // capital the last field armed. Caps lock is the user's and stays.
+        // capital the last field armed.
         if (!editorState.capSentences && shift.state == ShiftState.State.SHIFT) {
             shift.autoShift(false)
             keyboardView?.setShiftUppercase(shift.isShifted)
@@ -2273,6 +2284,8 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                 KeyType.BACKSPACE -> onBackspace()
                 KeyType.ENTER -> onEnter()
                 KeyType.SHIFT -> {
+                    // Under its switch, a tap in a word or on a selection re-cases it instead.
+                    if (config.shiftTapRecases && recaseOnShiftTap()) return
                     shift.onShiftKey()
                     keyboardView?.setShiftUppercase(shift.isShifted)
                 }
@@ -2627,7 +2640,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
 
     /** A recent word's alternative as its column shows it: cased like the word, then the pronoun rule. */
     private fun recentAlternate(written: CharSequence, alt: String, languages: Map<String, String>): String =
-        AutoCapitalization.forWord(matchCase(written, alt), config.language, languages[alt.lowercase()] ?: config.language)
+        AutoCapitalization.forWord(matchCase(written, alt), config.language, languages[alt.lowercase()] ?: config.language, config.capitalizeI)
 
     /**
      * Swaps a recent word for one it beat, where the editor still holds it: the text from the
@@ -2718,7 +2731,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         val prev = previousWordForPrediction(ich.textBeforeCursor(PREDICT_TAIL_CHARS))
         val found = if (prev == null) emptyList() else predictNext(prev).filter { it.word.lowercase() !in blockedSpellings }
         // The pronoun's own capital, which a prediction never went through displayWord for.
-        val words = found.map { AutoCapitalization.forWord(it.word, config.language, it.language.ifEmpty { config.language }) }
+        val words = found.map { AutoCapitalization.forWord(it.word, config.language, it.language.ifEmpty { config.language }, config.capitalizeI) }
         val phrase = if (prev == null) emptyList() else phraseAfter(prev)
         val phraseText = phrase.joinToString(" ")
         // After the likeliest single word, which is most often the phrase's own first word.
@@ -2749,7 +2762,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
     private fun phraseAfter(prev: String): List<String> {
         if (!phraseChipOn || !config.learnPhrases || editorState.teachesNothing) return emptyList()
         return predictor?.phraseAfter(prev) { it.lowercase() !in blockedSpellings }.orEmpty()
-            .map { AutoCapitalization.forWord(it, config.language, config.language) }
+            .map { AutoCapitalization.forWord(it, config.language, config.language, config.capitalizeI) }
     }
 
     /**
@@ -3539,7 +3552,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             EditorAction.UNDO, EditorAction.REDO,
             EditorAction.RETYPE, EditorAction.EXPANDIFY, EditorAction.SETTINGS,
             EditorAction.NEXT_LANGUAGE, EditorAction.TOGGLE_AUTOSPACE,
-            EditorAction.ONE_HANDED, EditorAction.DATE, EditorAction.TIME,
+            EditorAction.ONE_HANDED, EditorAction.DATE, EditorAction.TIME, EditorAction.STAMP,
             EditorAction.ENTER, EditorAction.COPY_LINE, EditorAction.CLEAN_LINKS, EditorAction.FIX_SENTENCE,
             EditorAction.TOGGLE_NEXT_WORD,
             EditorAction.TOGGLE_RECENT_WORDS, EditorAction.TOGGLE_NUMBER_ROW,
@@ -3609,8 +3622,9 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             EditorAction.NEXT_LANGUAGE -> cycleLanguage()
             EditorAction.TOGGLE_AUTOSPACE -> toggleAutospace()
             EditorAction.ONE_HANDED -> toggleOneHanded()
-            EditorAction.DATE -> insertNow(date = true)
-            EditorAction.TIME -> insertNow(date = false)
+            EditorAction.DATE -> insertNow(EditorAction.DATE)
+            EditorAction.TIME -> insertNow(EditorAction.TIME)
+            EditorAction.STAMP -> insertNow(EditorAction.STAMP)
             EditorAction.ENTER -> onEnter()
             EditorAction.COPY_LINE -> copyLine()
             EditorAction.CUT_LINE_AFTER -> cutLine(newlineAfter = true)
@@ -3703,14 +3717,29 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
      * Today's date or the time, in the format the phone is set to, so a 24-hour phone
      * gets 24-hour time without a setting of our own.
      */
-    private fun insertNow(date: Boolean) {
+    /**
+     * Today's date, the time or both, as Settings > Date and time formats chooses (upstream
+     * Kinetica 3.1). The phone's format by default, so a 24-hour phone gets 24-hour time with no
+     * setting of ours; a pattern otherwise, read on one clock reading so the date and time of a
+     * stamp never straddle midnight.
+     */
+    private fun insertNow(action: EditorAction) {
         cancelAutospace()
         finalizePendingWord()
         val now = java.util.Date()
-        val text = if (date) {
-            android.text.format.DateFormat.getDateFormat(this).format(now)
-        } else {
-            android.text.format.DateFormat.getTimeFormat(this).format(now)
+        val format = when (action) {
+            EditorAction.DATE -> config.dateFormat
+            EditorAction.TIME -> config.timeFormat
+            else -> config.stampFormat
+        }
+        val text = when (format) {
+            is NowFormat.Pattern ->
+                format.format(java.time.LocalDateTime.ofInstant(now.toInstant(), java.time.ZoneId.systemDefault()))
+            NowFormat.Phone -> if (action == EditorAction.TIME) {
+                android.text.format.DateFormat.getTimeFormat(this).format(now)
+            } else {
+                android.text.format.DateFormat.getDateFormat(this).format(now)
+            }
         }
         commitTracked(text)
         updateAutoShift()
@@ -4814,7 +4843,12 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             // only when it is still the staged text: a selection moved meanwhile is left alone.
             val live = ich.selectedText()?.toString()
             if (!stagedStillSelected(live, staged, if (placeholder) selectedPart else 0)) {
-                DecodeTrace.log { "  backspace stage stale span=$span live=${live?.length}" }
+                // Nothing is deleted, so the highlight this slide put up must not outlive it:
+                // some editors (OnePlus Notes) report another selection while still showing it
+                // (upstream Kinetica 3.2).
+                ich.setSelection(anchor, anchor)
+                expectAt(anchor)
+                DecodeTrace.log { "  backspace stage stale span=$span live=${live?.length} collapsed=$anchor" }
                 return
             }
             ich.deleteLiveSelection()
@@ -5068,6 +5102,25 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
      * Re-cases the selected text and leaves it selected. True when a selection was there
      * to act on, changed or not.
      */
+    /**
+     * A shift tap under its switch (upstream Kinetica 3.2): the selection, or the word the cursor
+     * is parked inside, to its next case ([WordCase.nextOnTap]). True when it acted, so the tap
+     * sets no shift. Anywhere else, the word in hand included, the tap is shift's as before.
+     */
+    private fun recaseOnShiftTap(): Boolean {
+        if (selectionLength() != 0) {
+            val text = ich.selectedText()?.toString()
+            if (!text.isNullOrEmpty()) return recaseSelection(WordCase.nextOnTap(text))
+        }
+        if (tentativeLength != 0) return false
+        val read = KineticaConstants.MAX_WORD_LEN + 1
+        val before = ich.textBeforeCursor(read) ?: return false
+        val after = ich.textAfterCursor(read) ?: return false
+        if (!cursorInsideWord(before, after)) return false
+        val word = wordAroundCursor(before, after, KineticaConstants.MAX_WORD_LEN) ?: return false
+        return recaseAroundCursor(WordCase.nextOnTap(word.head + word.tail))
+    }
+
     private fun recaseSelection(want: WordCase): Boolean {
         val text = ich.selectedText()?.toString() ?: return false
         if (text.isEmpty()) return false
@@ -5252,6 +5305,10 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             DecodeTrace.log { "  autospace refuse src=backspace" }
         }
         reloadWordUnderCursor()
+        // The shift was decided for the text before this delete: a period taken back takes its
+        // capital with it, or `great. ` minus two taps gives `greatEst` (upstream Kinetica 3.1).
+        // Own edits skip onUpdateSelection's re-read, so it is asked here.
+        updateAutoShift()
     }
 
     /**
@@ -5746,7 +5803,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         // shift state is positional only, and autocorrect never rewrites a word
         // the dictionary already has. Applies to the tap path here and to
         // decoded words through displayWord.
-        val cased = AutoCapitalization.forWord(finalWord, config.language, languageOf(finalWord))
+        val cased = AutoCapitalization.forWord(finalWord, config.language, languageOf(finalWord), config.capitalizeI)
         // Remembered for retractAutospace: a lone `i` capitalized here was typed lower-case, and
         // is only the pronoun while it stays alone.
         pronounCapital = isPronounCapital(finalWord, cased)
@@ -5784,7 +5841,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         val lead = two.tapWord ?: return null
         val rest = two.restWord ?: return null
         if (word.equals(lead, ignoreCase = true) || word.equals(rest, ignoreCase = true)) return null
-        return AutoCapitalization.forWord(lead, config.language, languageOf(lead)) to rest
+        return AutoCapitalization.forWord(lead, config.language, languageOf(lead), config.capitalizeI) to rest
     }
 
     /**
@@ -6745,7 +6802,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             ShiftState.State.SHIFT -> word.replaceFirstChar { it.uppercaseChar() }
             ShiftState.State.CAPS_LOCK -> word.uppercase()
         }
-        return AutoCapitalization.forWord(shifted, config.language, languageOf(word))
+        return AutoCapitalization.forWord(shifted, config.language, languageOf(word), config.capitalizeI)
     }
 
     private fun updateAutoShift() {

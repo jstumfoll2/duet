@@ -147,7 +147,9 @@
     <string name="pref_key_arrangement_summary">Which letter sits on which key; accents, digits and symbols stay put. AZERTY is for French only and also moves M to the middle row. Choosing French switches to AZERTY unless you picked an arrangement here</string>
     <string name="pref_layout_mode_title">Layout mode</string>
     <string name="pref_auto_capitalize_title">Capitalize sentences</string>
-    <string name="pref_auto_capitalize_summary">A capital after a full stop. Off: the keyboard never capitalizes for you</string>
+    <string name="pref_auto_capitalize_summary">A capital after a full stop. Off: no sentence capitals (English I has its own switch)</string>
+    <string name="pref_capitalize_i_title">Capitalize English I</string>
+    <string name="pref_capitalize_i_summary">i, i\'m and i\'d written as I, I\'m and I\'d. Off: as you type them</string>
     <string name="pref_autospace_title">Autospace after swipe</string>
     <string name="pref_word_ends_on_space_title">Word ends only when you type a space</string>
     <string name="pref_word_ends_on_space_summary">No timer: taps and swipes add to the same word however long you take, until a space, punctuation or enter. For long words written in pieces</string>
@@ -335,6 +337,8 @@
     <string name="shortcut_key_backspace">Backspace</string>
     <string name="shortcut_key_shift">Shift</string>
     <string name="shortcut_key_mode" translatable="false">\?123</string>
+    <string name="shortcut_key_space">Spacebar</string>
+    <string name="edge_swipe_space_vertical">The spacebar takes a swipe up or down: sideways moves the cursor</string>
     <string name="chord_kind_label">This chord</string>
     <string name="chord_kind_text">Text</string>
     <string name="chord_kind_combo">Ctrl + key</string>
@@ -355,6 +359,7 @@
     <string name="action_one_handed">One-handed on or off</string>
     <string name="action_date">Date</string>
     <string name="action_time">Time</string>
+    <string name="action_stamp">Date and time</string>
     <string name="action_enter">Enter</string>
     <string name="action_copy_line">Copy the line</string>
     <string name="action_cut_line_after">Cut line, newline after</string>
@@ -435,6 +440,7 @@
     <string name="notice_autospace_off">Autospace off</string>
     <string name="notice_date">Date</string>
     <string name="notice_time">Time</string>
+    <string name="notice_stamp">Date and time</string>
     <string name="notice_enter">Enter</string>
     <string name="notice_copy_line">Copy line</string>
     <string name="notice_cut_line">Cut line</string>
@@ -487,6 +493,8 @@
     <string name="pref_trigger_case_summary">Whether a trigger typed with a capital still fires, and passes the capital on</string>
     <string name="pref_wide_arrangement_title">Wide screens arrange like landscape</string>
     <string name="pref_wide_arrangement_summary">An unfolded phone or a tablet held upright, 600 dp wide or more, uses the landscape arrangement instead of keys stretched across the screen</string>
+    <string name="pref_square_as_landscape_title">Square screens use landscape sizes</string>
+    <string name="pref_square_as_landscape_summary">An unfolded phone held upright, nearly square and 600 dp or more on its short side, takes the landscape sizes and height</string>
     <string name="pref_chord_labels_title">Show chords while a trigger is held</string>
     <string name="pref_chord_labels_summary">Each key with a chord shows what it does once ?123 or the spacebar has been held still for a moment</string>
     <string name="pref_recent_text_pct_title">Recent words text size (%)</string>
@@ -509,10 +517,10 @@
     <string name="pref_field_keys_summary">The comma key types @ in an email field, and / in a web address with : in its menu. The comma stays in the menu. No capital at the start of either</string>
     <string name="pref_numpad_for_numbers_title">Number pad in number fields</string>
     <string name="pref_numpad_for_numbers_summary">A field that takes only numbers, a phone number or a date opens on the number pad. Off: the letters, so a word can still be typed and expanded there</string>
-    <string name="pref_letters_on_new_field_title">Letters in every new field</string>
+    <string name="pref_letters_on_new_field_title">Reset the keyboard in every new field</string>
     <string name="pref_letters_after_space_title">Letters after a space on symbols</string>
     <string name="pref_letters_after_space_summary">A space typed on a symbols page goes back to the letters. The number pad stays</string>
-    <string name="pref_letters_on_new_field_summary">A new field opens on the letters, not on the symbols or number page the last one was left on</string>
+    <string name="pref_letters_on_new_field_summary">A new field opens on the letters with caps lock off, not as the last one was left</string>
     <string name="pref_enter_action_summary">Enter searches, sends or goes when the field asks for it, and the key says which. Hold enter for a new line. Off: a new line in any multi-line field</string>
     <string name="enter_label_search">Search</string>
     <string name="enter_label_send">Send</string>
@@ -638,6 +646,13 @@
     <string name="dict_word_row_taken_back">%1$s · taken back, not suggested</string>
     <string name="dict_words_help">The number counts how often you typed the word; sliding it up on the bar adds more. From %1$d it is suggested; below that it is kept but not suggested. Tick words to delete or raise them.</string>
     <string name="dict_word_raise_checked">Raise ticked</string>
+    <string name="dict_words_capitals_only">Capitals only</string>
+    <string name="dict_word_lowercase_checked">Lowercase ticked</string>
+    <plurals name="dict_words_lowercased">
+        <item quantity="one">%d word written lowercase again</item>
+        <item quantity="other">%d words written lowercase again</item>
+    </plurals>
+    <string name="dict_words_order_hint">Order</string>
     <plurals name="dict_words_raised">
         <item quantity="one">Raised %d word by one commit</item>
         <item quantity="other">Raised %d words by one commit</item>
@@ -875,4 +890,24 @@
         <item quantity="one">Put %1$d setting back to its default? The languages, letter lists and shortcuts stay.</item>
         <item quantity="other">Put %1$d settings back to their default? The languages, letter lists and shortcuts stay.</item>
     </plurals>
+    <!-- Date and time formats (upstream Kinetica 3.1) -->
+    <string name="pref_date_style_title">Date shortcut</string>
+    <string name="pref_group_datetime_title">Date and time formats</string>
+    <string name="pref_group_datetime_summary">How the date, time, and date and time shortcuts write the moment</string>
+    <string name="pref_time_style_title">Time shortcut</string>
+    <string name="pref_stamp_style_title">Date and time shortcut</string>
+    <string name="pref_now_pattern_title">Custom format</string>
+    <string name="pref_now_pattern_help">YYYY year, YY two digits. MM month, M without the zero. DD day, D. HH hour 00 to 23, H. hh hour 01 to 12, h, with A for AM or PM. mm minute, ss second. Text in \'single quotes\' is written as typed. Digits are always 0 to 9</string>
+    <string name="pref_now_pattern_none">Not set: the list\'s first format is used</string>
+    <string name="pref_now_pattern_preview">Now: %1$s</string>
+    <string name="pref_now_problem_empty">Type a format. Until then the list\'s first format is used</string>
+    <string name="pref_now_problem_no_field">No date or time in it: the list\'s first format is used</string>
+    <string name="pref_now_problem_letters">Some letters are not a field and are written as typed. Put text in \'single quotes\'</string>
+    <string name="pref_now_problem_twelve_hour">hh without A: 9 in the morning and 9 at night look the same</string>
+    <string name="pref_now_problem_open_quote">A quote is not closed: the rest is written as typed</string>
+    <!-- Shift tap case and the menu on lift (upstream Kinetica 3.2) -->
+    <string name="pref_shift_tap_recases_title">Shift tap changes a word\'s case</string>
+    <string name="pref_shift_tap_recases_summary">With the cursor inside a word, or text selected, a tap on shift turns it lowercase, Title case, UPPERCASE in turn. Elsewhere shift works as before</string>
+    <string name="pref_hold_menu_on_lift_title">Open the long-press menu on lift</string>
+    <string name="pref_hold_menu_on_lift_summary">A hold past the long-press time opens the menu when you lift, then a tap picks. Sliding away first cancels it. Allows a very short long-press time</string>
 </resources>

@@ -108,6 +108,10 @@ object SettingsSynonyms {
         Prefs.BAR_TEXT_PCT to listOf("font", "text size", "size", "bigger", "larger", "suggestions", "words"),
         Prefs.RECENT_TEXT_PCT to listOf("font", "text size", "size", "bigger", "larger", "recent", "history"),
         Prefs.WIDE_ARRANGEMENT to listOf("foldable", "fold", "unfolded", "tablet", "wide", "split", "landscape"),
+        Prefs.DATE_STYLE to listOf("date", "iso", "format", "today", "calendar", "yyyy-mm-dd", "shortcut"),
+        Prefs.TIME_STYLE to listOf("time", "clock", "hour", "format", "24", "seconds", "shortcut"),
+        Prefs.STAMP_STYLE to listOf("timestamp", "stamp", "date", "time", "iso", "log", "file name", "shortcut"),
+        Prefs.SQUARE_AS_LANDSCAPE to listOf("foldable", "fold", "unfolded", "square", "landscape", "size", "height"),
         Prefs.DELETE_ON_BLOCK to listOf("block", "ban", "delete", "remove", "typo", "misspelled", "erase"),
         Prefs.TRIGGER_CASE to listOf("expansion", "expandify", "trigger", "case", "capital", "capitals", "uppercase"),
         Prefs.CHORD_LABELS to listOf("chord", "chords", "labels", "glyphs", "show", "hold", "shortcut"),
@@ -151,6 +155,8 @@ object SettingsSynonyms {
         Prefs.PERIOD_ALTERNATES to listOf("full stop", "dot", "punctuation", "long press"),
         Prefs.ENTER_ALTERNATES to listOf("return", "newline", "long press"),
         Prefs.LONG_PRESS_MS to listOf("hold", "popup", "delay", "accent"),
+        Prefs.HOLD_MENU_ON_LIFT to listOf("hold", "long press", "popup", "menu", "lift", "release", "accent"),
+        Prefs.SHIFT_TAP_RECASES to listOf("case", "uppercase", "lowercase", "title case", "capitals", "shift"),
 
         // Spacing
         Prefs.AUTOSPACE to listOf("space", "automatic", "gap between words"),
@@ -170,6 +176,7 @@ object SettingsSynonyms {
         Prefs.HARPER_GRAMMAR to listOf("grammar", "harper", "proofread", "check", "fix", "sentence"),
         Prefs.GRAMMAR_AUTOFIX to listOf("grammar", "fix", "double", "repeat", "contraction", "apostrophe", "split"),
         Prefs.AUTO_CAPITALIZE to listOf("capital", "uppercase", "shift", "sentence"),
+        Prefs.CAPITALIZE_I to listOf("capital", "uppercase", "pronoun", "lowercase", "english"),
         Prefs.LANGUAGE to listOf("dictionary", "locale", "keyboard language"),
         Prefs.SYNC_SYSTEM_LANGUAGE to listOf("android", "subtype", "locale", "globe", "picker"),
         Prefs.BRITISH_SPELLING to listOf("uk", "gb", "english", "colour", "spelling"),

@@ -50,6 +50,20 @@ enum class WordCase {
 
     companion object {
         /**
+         * The case a tap on shift turns [text] to: lower, Title, UPPER and round from the case it
+         * is in, past a case that changes nothing, so `a` and `A` take turns (upstream Kinetica 3.2).
+         */
+        fun nextOnTap(text: String): WordCase {
+            val all = values()
+            val now = of(text)
+            for (i in 1..all.size) {
+                val next = all[(now.ordinal + i) % all.size]
+                if (next.applyToText(text) != text) return next
+            }
+            return now
+        }
+
+        /**
          * The case [word] is written in.
          *
          * A one-letter word reads as TITLE when it is uppercase, matching the `length > 1` guard

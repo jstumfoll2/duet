@@ -13,6 +13,13 @@ object Prefs {
     /** A wide screen held upright (an unfolded phone) uses the landscape arrangement too. */
     const val WIDE_ARRANGEMENT = "pref_wide_arrangement"
 
+    /**
+     * A near-square screen 600 dp or more on its short side (an unfolded book foldable held
+     * upright) takes the landscape sizes and height ([com.kinetica.keyboard.layout.ScreenShape]).
+     * Upstream Kinetica 3.2.
+     */
+    const val SQUARE_AS_LANDSCAPE = "pref_square_as_landscape"
+
     /** How far apart the split halves sit, percent of the width. */
     const val LANDSCAPE_SPLIT_GAP_PCT = "pref_landscape_split_gap_pct"
     const val SPLIT_GAP_PCT = "pref_split_gap_pct"
@@ -135,9 +142,19 @@ object Prefs {
     /**
      * Capitalize the first word of a sentence. On by default; the editor still has to ask for it
      * (TYPE_TEXT_FLAG_CAP_SENTENCES), this only lets the user say no. Unrelated to the lone
-     * English "i", a spelling rule in AutoCapitalization that stays on.
+     * English "i", which has its own switch, [CAPITALIZE_I].
      */
     const val AUTO_CAPITALIZE = "pref_auto_capitalize"
+
+    /**
+     * The English pronoun as `I`, `I'm`, `I'd`, a spelling rule in AutoCapitalization. Its own
+     * switch (upstream Kinetica 3.2): some write all lowercase, others want no sentence capitals
+     * but still `I`.
+     */
+    const val CAPITALIZE_I = "pref_capitalize_i"
+
+    /** A shift tap inside a word or on a selection cycles it lower, Title, UPPER. */
+    const val SHIFT_TAP_RECASES = "pref_shift_tap_recases"
     /**
      * How long a swiped word waits before its automatic space arrives.
      *
@@ -258,6 +275,12 @@ object Prefs {
      */
     const val SYNC_SYSTEM_LANGUAGE = "pref_sync_system_language"
     const val LONG_PRESS_MS = "pref_long_press_ms"
+
+    /**
+     * A hold past the long-press time opens its menu at the lift, not at the timer, and the menu
+     * stays for a tap (upstream Kinetica 3.2). Off by default: the menu opens under the thumb.
+     */
+    const val HOLD_MENU_ON_LIFT = "pref_hold_menu_on_lift"
     const val CHORD_ARM_MS = "pref_chord_arm_ms"
 
     /** How long the spacebar is held still before a tap counts as a spacebar chord. */
@@ -601,6 +624,17 @@ object Prefs {
     /** A field that takes only numbers opens on the number pad. */
     const val NUMPAD_FOR_NUMBERS = "pref_numpad_for_numbers"
 
+    /**
+     * How the date, time and stamp actions write the moment: a choice of `NowPreset.Kind`, and the
+     * pattern typed for its Custom choice (`NowPattern`). Upstream Kinetica 3.1.
+     */
+    const val DATE_STYLE = "pref_date_style"
+    const val DATE_PATTERN = "pref_date_pattern"
+    const val TIME_STYLE = "pref_time_style"
+    const val TIME_PATTERN = "pref_time_pattern"
+    const val STAMP_STYLE = "pref_stamp_style"
+    const val STAMP_PATTERN = "pref_stamp_pattern"
+
     /** A new field opens on the letters, whatever page the last one was left on. */
     const val LETTERS_ON_NEW_FIELD = "pref_letters_on_new_field"
 
@@ -839,6 +873,7 @@ object Prefs {
 
     /** On: no phone screen reaches the width, so only the screens it is for change. */
     const val DEFAULT_WIDE_ARRANGEMENT = true
+    const val DEFAULT_SQUARE_AS_LANDSCAPE = true
 
     /** Split, because both thumbs hold a phone turned sideways at its two ends. */
     const val DEFAULT_LANDSCAPE_ARRANGEMENT = "split"
@@ -869,6 +904,9 @@ object Prefs {
     const val MAX_HEIGHT_PCT = 50
     const val DEFAULT_AUTOSPACE = false
     const val DEFAULT_AUTO_CAPITALIZE = true
+    const val DEFAULT_CAPITALIZE_I = true
+    const val DEFAULT_SHIFT_TAP_RECASES = false
+    const val DEFAULT_HOLD_MENU_ON_LIFT = false
     const val DEFAULT_AUTOSPACE_DELAY_MS = 300
 
     /** Both delays share a default; see AUTOSPACE_TAP_DELAY_MS for why. */
@@ -991,6 +1029,13 @@ object Prefs {
 
     /** Off: some type a word into a number field and expand it to the number. */
     const val DEFAULT_NUMPAD_FOR_NUMBERS = false
+
+    /** The phone's format: what the date and time actions wrote before the choice existed. */
+    const val DEFAULT_DATE_STYLE = "system"
+    const val DEFAULT_TIME_STYLE = "system"
+
+    /** ISO with seconds: a stamp is for logs and file names, where it must sort. */
+    const val DEFAULT_STAMP_STYLE = "iso"
 
     /** On: what other keyboards do, and a symbols page carried into a search box is a surprise. */
     const val DEFAULT_LETTERS_ON_NEW_FIELD = true
