@@ -193,6 +193,25 @@ object KineticaConstants {
     // Radius: a tap on the next key lands past 1 kw on the phone's board; three traced
     // two-thumb rows need 1.01-1.03 and move no corpus lead. 1.25 loses a traced row.
     const val FUZZY_TAP_RADIUS_KW = 1.1f
+
+    // Tap calibration (upstream Kinetica 3.3, TapCalibration).
+    /** Taps a key's own offset is weighed against its thumb's mean: a key typed three times keeps 60% of its own. */
+    const val TAP_CALIBRATION_PRIOR_TAPS = 2f
+
+    /** Largest offset a tap calibration gives a key, kw: a moved key never covers its neighbour's centre. */
+    const val TAP_CALIBRATION_CAP_KW = 0.5f
+
+    /** A calibration press that slid no further than this, kw, counts as a tap where it landed. */
+    const val TAP_CALIBRATION_SLIDE_KW = 0.5f
+
+    /** How far a letter's centre may move, kw, and a calibration made on the board still be read. */
+    const val TAP_CALIBRATION_BOARD_KW = 0.1f
+
+    /** How much the key width in dp may change and a calibration still be read. */
+    const val TAP_CALIBRATION_BOARD_WIDTH_RATIO = 0.1f
+
+    /** Kept taps per bucket of the live check that stops a calibration losing taps on real typing. */
+    const val TAP_CALIBRATION_CHECK_TAPS = 200
     const val FUZZY_TAP_LAMBDA = 0.15f
     const val TRANSPOSE_PENALTY = 0.15f
 

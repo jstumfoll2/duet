@@ -6,4 +6,6 @@
 -->
 <full-backup-content>
     <exclude domain="file" path="trace/" />
+    <!-- The tap calibration is where this phone's keys sit under this user's thumbs. -->
+    <exclude domain="sharedpref" path="tap_calibration.xml" />
 </full-backup-content>

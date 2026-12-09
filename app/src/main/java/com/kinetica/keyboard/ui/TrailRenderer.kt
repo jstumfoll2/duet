@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import com.kinetica.keyboard.engine.models.StreamId
 
 /**
@@ -54,6 +55,14 @@ class TrailRenderer(private val density: Float) {
     private var pointsSinceSpark = 0
 
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val bounds = TrailBounds()
+    private val layerRect = RectF()
+
+    /** Every width and dot radius times this ([TrailLook.widthScale]). */
+    var widthScale = 1f
+
+    /** The trail's opacity, percent ([TrailLook]); below 100 the trail is laid over the keys as one layer. */
+    var opacityPct = TrailLook.ALPHA_DEFAULT
 
     fun startStream(stream: StreamId) {
         val i = stream.ordinal
@@ -131,6 +140,23 @@ class TrailRenderer(private val density: Float) {
     }
 
     fun draw(canvas: Canvas, now: Long) {
+        if (!TrailLook.needsLayer(opacityPct)) {
+            drawPieces(canvas, now)
+            return
+        }
+        // One layer at the chosen opacity, so the pieces keep their age fade and a crossing is
+        // no more solid than the line itself would be at full opacity.
+        bounds.reset()
+        for (trail in trails) for (p in trail) bounds.include(p.x, p.y)
+        if (!bounds.any) return
+        bounds.pad(MAX_HALF_WIDTH_DP * density * widthScale + 1f)
+        layerRect.set(bounds.left, bounds.top, bounds.right, bounds.bottom)
+        val saved = canvas.saveLayerAlpha(layerRect, TrailLook.layerAlpha(opacityPct))
+        drawPieces(canvas, now)
+        canvas.restoreToCount(saved)
+    }
+
+    private fun drawPieces(canvas: Canvas, now: Long) {
         for (trail in trails) {
             if (trail.size < 2) continue
             for (i in 1 until trail.size) {
@@ -145,7 +171,7 @@ class TrailRenderer(private val density: Float) {
                 hsv[2] = value
                 if (style == TrailStyle.DOTS) {
                     dotPaint.color = Color.HSVToColor((220 * f).toInt(), hsv)
-                    canvas.drawCircle(p.x, p.y, EffectShapes.dotRadiusDp(f) * density, dotPaint)
+                    canvas.drawCircle(p.x, p.y, EffectShapes.dotRadiusDp(f) * density * widthScale, dotPaint)
                     continue
                 }
                 // A run ends at a break as well as at the finger, so a lift stays a gap, not a
@@ -165,14 +191,14 @@ class TrailRenderer(private val density: Float) {
                     // A wide faint halo, then a core washed toward white: neon without a blur
                     // filter, which would force a software layer on every frame.
                     paint.color = Color.HSVToColor((70 * f).toInt(), hsv)
-                    paint.strokeWidth = EffectShapes.glowHaloDp(f) * density
+                    paint.strokeWidth = EffectShapes.glowHaloDp(f) * density * widthScale
                     canvas.drawPath(path, paint)
                     hsv[1] = saturation * 0.3f
                     paint.color = Color.HSVToColor((240 * f).toInt(), hsv)
-                    paint.strokeWidth = EffectShapes.glowCoreDp(f) * density
+                    paint.strokeWidth = EffectShapes.glowCoreDp(f) * density * widthScale
                 } else {
                     paint.color = Color.HSVToColor((200 * f).toInt(), hsv)
-                    paint.strokeWidth = (3f + 7f * f) * density
+                    paint.strokeWidth = (3f + 7f * f) * density * widthScale
                 }
                 canvas.drawPath(path, paint)
             }
@@ -184,5 +210,8 @@ class TrailRenderer(private val density: Float) {
         const val MIN_SAMPLE_INTERVAL_MS = 8L
         const val MAX_POOLED_POINTS = 128
         const val HUE_STEP = 30f
+
+        // Half the widest thing any style draws at the default width, dp: the glow halo.
+        const val MAX_HALF_WIDTH_DP = 12f
     }
 }

@@ -63,6 +63,12 @@ class GestureEngine(private val listener: Listener) {
 
     var maxPointers: Int = 1
 
+    /**
+     * Where this user's thumbs land on each key (upstream Kinetica 3.3 tap calibration), read when a
+     * tap's letter is chosen; null reads every tap on the key it landed on. Main thread.
+     */
+    var calibration: TapCalibration.Fit? = null
+
     private var geometry: KeyboardGeometry? = null
     private var tapDispKw = 0.5f
 
@@ -116,7 +122,7 @@ class GestureEngine(private val listener: Listener) {
         if (streams[slot] != null) return false
         val streamId = if (slot == 0) StreamId.LEFT else StreamId.RIGHT
         streams[slot] = GestureStream(
-            streamId, pointerId, g, tapDispKw, xPx, yPx, t, code,
+            streamId, pointerId, g, tapDispKw, xPx, yPx, t, code, calibration,
         ) { keyCode -> listener.onKeyTransition(streamId, keyCode) }
         slotByPointer[pointerId] = slot
         observer?.onDown(pointerId, streamId, xPx, yPx, t)

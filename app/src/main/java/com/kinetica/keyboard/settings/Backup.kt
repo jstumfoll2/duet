@@ -95,6 +95,8 @@ object Backup {
 
     private val NOT_CARRIED = setOf(
         Prefs.BACKDROP, Prefs.BACKDROP_CROP, Prefs.BACKDROP_CROP_LANDSCAPE, Prefs.SETUP_STEP, Prefs.SETUP_DONE,
+        // The tap calibration stays on the phone it was made on.
+        Prefs.TAP_CALIBRATION,
     )
 
     /** True when [s] can survive a round trip: no separator, no newline. */

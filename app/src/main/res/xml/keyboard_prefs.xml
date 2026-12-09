@@ -63,6 +63,21 @@
                     app:singleLineTitle="false"
                     android:summary="@string/pref_peck_mode_summary"
                     android:defaultValue="false" />
+                <Preference
+                    android:key="pref_tap_calibration_screen"
+                    android:title="@string/pref_tap_calibration_screen_title"
+                    app:singleLineTitle="false"
+                    android:summary="@string/pref_tap_calibration_screen_summary">
+                    <intent
+                        android:targetPackage="@string/app_pkg"
+                        android:targetClass="com.kinetica.keyboard.settings.TapCalibrationActivity" />
+                </Preference>
+                <SwitchPreferenceCompat
+                    android:key="pref_tap_calibration"
+                    android:title="@string/pref_tap_calibration_title"
+                    app:singleLineTitle="false"
+                    android:summary="@string/pref_tap_calibration_summary"
+                    android:defaultValue="false" />
             </PreferenceCategory>
             <PreferenceCategory android:title="@string/pref_cat_predictions">
                 <SwitchPreferenceCompat
@@ -733,6 +748,24 @@
                     android:entryValues="@array/trail_style_values"
                     android:defaultValue="classic"
                     app:useSimpleSummaryProvider="true" />
+                <SeekBarPreference
+                    android:key="pref_trail_width"
+                    android:title="@string/pref_trail_width_title"
+                    app:singleLineTitle="false"
+                    android:defaultValue="10"
+                    android:max="20"
+                    app:min="2"
+                    app:showSeekBarValue="true"
+                    app:updatesContinuously="true" />
+                <SeekBarPreference
+                    android:key="pref_trail_alpha"
+                    android:title="@string/pref_trail_alpha_title"
+                    app:singleLineTitle="false"
+                    android:defaultValue="100"
+                    android:max="100"
+                    app:min="10"
+                    app:showSeekBarValue="true"
+                    app:updatesContinuously="true" />
                 <ListPreference
                     android:key="pref_press_effect"
                     android:title="@string/pref_press_effect_title"

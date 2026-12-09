@@ -285,6 +285,12 @@ F-Droid.
 - **Guided setup (from Kinetica 3.0).** A fresh install walks through turning Duet on, choosing it,
   then languages, height, automatic space, theme and the two-thumb tutor, one step at a time. An
   update skips it; *Run setup again* in Learn Duet starts it over.
+- **From Kinetica 3.3.** A swipe that matches no word types the keys it crossed (a space keeps it,
+  backspace takes it back whole). Shortcuts can press any key combination: Ctrl, Alt and Shift,
+  each optional, plus a key (`Alt+Tab`, `Shift+Tab`). Apps that take keys only, such as
+  terminals, get key events. Under the landscape split the symbol pages split too, and the number
+  pad and editing page show whole on each side. The comma or period key can open the emoji
+  picker, and the trail has width and opacity sliders.
 - **Typing accuracy screen (off by default).** *Count my typing accuracy* keeps per-day counts of
   words, bar picks, retypes and typing time, and *Typing accuracy* shows the retype rate, the
   share picked from the bar and words per minute for today, 7 and 30 days. Numbers only, never

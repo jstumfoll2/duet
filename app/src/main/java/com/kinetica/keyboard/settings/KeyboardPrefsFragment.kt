@@ -115,6 +115,28 @@ class KeyboardPrefsFragment : PreferenceFragmentCompat() {
      * Taken from the inflated root, not tracked in the activity, so it survives a rotation and a
      * Back press with no second copy of the titles.
      */
+    /** Each orientation's calibration in the row's summary: none, applied, no gain or stopped, with its numbers. */
+    private fun refreshCalibrationRow() {
+        val pref = findPreference<Preference>(Prefs.TAP_CALIBRATION_SCREEN) ?: return
+        val ctx = context ?: return
+        val store = TapCalibrationStore(ctx)
+        val records = listOf(false, true).map { it to store.load(it) }
+        if (records.all { it.second == null }) {
+            pref.setSummary(R.string.pref_tap_calibration_screen_summary)
+            return
+        }
+        pref.summary = records.joinToString("\n") { (landscape, record) ->
+            val orientation = getString(if (landscape) R.string.tap_calibration_landscape else R.string.tap_calibration_portrait)
+            if (record == null) return@joinToString getString(R.string.tap_calibration_row_none, orientation)
+            val line = when (record.state) {
+                CalibrationRecord.State.APPLIED -> R.string.tap_calibration_row_applied
+                CalibrationRecord.State.NO_GAIN -> R.string.tap_calibration_row_no_gain
+                CalibrationRecord.State.STOPPED -> R.string.tap_calibration_row_stopped
+            }
+            getString(line, orientation, record.run.fitHits, record.run.taps, record.run.rawHits)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         activity?.title = preferenceScreen?.title ?: getString(R.string.settings_title)
@@ -123,6 +145,8 @@ class KeyboardPrefsFragment : PreferenceFragmentCompat() {
         applyReveal()
         refreshBackdropRow()
         refreshChangedRows()
+        // Back from a calibration run, or the keyboard stopped a fit while away.
+        refreshCalibrationRow()
         if (smsAwaitingSettings) {
             smsAwaitingSettings = false
             if (smsAllowed()) findPreference<SwitchPreferenceCompat>(Prefs.SMS_CODES)?.isChecked = true

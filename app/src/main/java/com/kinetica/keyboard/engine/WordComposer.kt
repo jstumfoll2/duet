@@ -1,6 +1,7 @@
 package com.kinetica.keyboard.engine
 
 import com.kinetica.keyboard.engine.models.InputToken
+import com.kinetica.keyboard.engine.models.SwipeToken
 import com.kinetica.keyboard.engine.models.TapToken
 import com.kinetica.keyboard.engine.models.WordCandidate
 import java.util.concurrent.Callable
@@ -330,6 +331,9 @@ class WordComposer(
     }
 
     fun literal(): String = buildLiteral(tokens)
+
+    /** The keys the buffer touched, in time order: what a swipe that decodes nothing writes ([keyLiteral]). Main thread. */
+    fun guessLiteral(): String = keyLiteral(tokens, predictor.alphabet)
 
     /**
      * The letters of the taps that lead the word in hand when a swipe followed them
@@ -991,4 +995,31 @@ internal fun rescueCommits(lead: WordCandidate, list: List<WordCandidate>): Bool
     if (lead.dtwDistance > KineticaConstants.RESCUE_COMMIT_D) return false
     val next = list.firstOrNull { it.word != lead.word } ?: return true
     return KineticaConstants.RESCUE_COMMIT_CLEAR > 0f && lead.score >= KineticaConstants.RESCUE_COMMIT_CLEAR * next.score
+}
+
+/**
+ * Every key the buffer's thumbs touched, both thumbs read by time (upstream Kinetica 3.3): a tap's
+ * key, and each key a stroke crossed. One key touched twice in a row is one letter unless both
+ * touches were taps (`hell`). "" when a key has no letter in [alphabet].
+ */
+internal fun keyLiteral(tokens: List<InputToken>, alphabet: Alphabet): String {
+    class Touch(val t: Long, val code: Int, val tap: Boolean)
+    val touches = ArrayList<Touch>()
+    for (token in tokens) {
+        when (token) {
+            is TapToken -> touches.add(Touch(token.tStart, token.code, tap = true))
+            is SwipeToken -> for (c in token.keyContacts) touches.add(Touch(c.tEnter, c.code, tap = false))
+        }
+    }
+    touches.sortBy { it.t }
+    val sb = StringBuilder(touches.size)
+    var prev: Touch? = null
+    for (touch in touches) {
+        if (touch.code !in 0 until alphabet.size) return ""
+        val p = prev
+        prev = touch
+        if (p != null && p.code == touch.code && !(p.tap && touch.tap)) continue
+        sb.append(alphabet.charOf(touch.code))
+    }
+    return sb.toString()
 }
