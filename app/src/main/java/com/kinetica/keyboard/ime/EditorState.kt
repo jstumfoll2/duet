@@ -8,7 +8,13 @@ import android.view.inputmethod.EditorInfo
  * comma can give up, and a number field may want the number pad.
  */
 enum class FieldKind {
-    TEXT, EMAIL, URL, NUMERIC;
+    TEXT, EMAIL, URL, NUMERIC,
+
+    /**
+     * Input class 0 (`TYPE_NULL`): the app reads key events, not committed text, so nothing it
+     * cannot take back as keys is written there.
+     */
+    RAW;
 
     /** The character the comma key types in this kind of field, or null for the comma. */
     val commaChar: String?
@@ -68,8 +74,14 @@ data class EditorState(
      */
     val noSuggestions: Boolean = false,
 ) {
-    /** True when nothing about this field may be persisted, for either reason. */
-    val teachesNothing: Boolean get() = privateMode || noLearning
+    /** A class-0 field: keys only, no word in hand, no rewrite, no autospace, no bar. */
+    val raw: Boolean get() = fieldKind == FieldKind.RAW
+
+    /**
+     * True when nothing about this field may be persisted. A raw field counts: its text is
+     * never read back, so a learned word would be one the field may not hold.
+     */
+    val teachesNothing: Boolean get() = privateMode || noLearning || raw
 
     /**
      * True when a correction may be offered after a commit.
@@ -80,7 +92,7 @@ data class EditorState(
      * IME_FLAG_NO_PERSONALIZED_LEARNING on an ordinary field. A password field still gets
      * nothing, because the strip would put the password back on screen.
      */
-    val offersCorrections: Boolean get() = !privateMode
+    val offersCorrections: Boolean get() = !privateMode && !raw
 
     /**
      * This field as the keyboard's incognito switch leaves it: on, it forgets as a
@@ -152,6 +164,8 @@ data class EditorState(
                     cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE ||
                         cls == InputType.TYPE_CLASS_DATETIME
                     ) -> FieldKind.NUMERIC
+                // Class 0 asks for key events: a field that ignores commitText took no typing.
+                cls == 0 -> FieldKind.RAW
                 else -> FieldKind.TEXT
             }
 

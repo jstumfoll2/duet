@@ -207,6 +207,20 @@ class KeyboardView @JvmOverloads constructor(
             sparkRenderer.clear()
         }
 
+    /** A fresh trail's width, dp ([TrailLook]). */
+    var trailWidthDp: Int = TrailLook.WIDTH_DEFAULT
+        set(value) {
+            field = value
+            trailRenderer.widthScale = TrailLook.widthScale(value)
+        }
+
+    /** The trail's opacity, percent ([TrailLook]). */
+    var trailAlphaPct: Int = TrailLook.ALPHA_DEFAULT
+        set(value) {
+            field = value
+            trailRenderer.opacityPct = value
+        }
+
     /** What a key shows when a thumb lands on it or a swipe crosses it. */
     var pressEffect: PressEffect
         get() = burstRenderer.effect
@@ -463,6 +477,12 @@ class KeyboardView @JvmOverloads constructor(
     var enterActionCell = false
 
     private var layout: KeyboardLayout? = null
+
+    /**
+     * The page as given. [layout] is what is drawn and touched: the same, or under the landscape
+     * split the numpad and editing page twice, once in each half ([LayoutTransforms.twinsPad]).
+     */
+    private var sourceLayout: KeyboardLayout? = null
     private val keyRects = ArrayList<RectF>()
 
     // The strip between the numbers row's digits and the top letter row, in view pixels, or
@@ -866,6 +886,7 @@ class KeyboardView @JvmOverloads constructor(
     fun setKeyboardLayout(l: KeyboardLayout) {
         cancelActivePointers()
         val before = layout?.name
+        sourceLayout = l
         layout = l
         if (width > 0 && height > 0) {
             rebuild()
@@ -951,17 +972,22 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private fun rebuild() {
-        val l = layout ?: return
+        val src = sourceLayout ?: return
         keyRects.clear()
         keyInsets.clear()
         val w = width.toFloat()
         val h = height.toFloat()
         val sidePad = LayoutTransforms.sidePadPx(sidePadDp, density, w)
         // Split mode leaves the numpad whole (upstream Kinetica 3.0).
-        val mode = LayoutTransforms.modeFor(layoutMode, l.name)
+        val mode = LayoutTransforms.modeFor(layoutMode, src.name)
         val arrangement = landscapeArrangement
             ?.takeIf { it != LandscapeArrangement.STRETCH && mode == LayoutMode.FULL }
-        val letter = l.keys.firstOrNull { it.isLetter }
+        // Landscape split: the numpad and the editing page whole in each half (upstream 3.3), and the
+        // symbol pages split on the letters' block.
+        val twinned = LayoutTransforms.twinsPad(src.name, mode, arrangement)
+        val l = if (twinned) LayoutTransforms.twinPad(src) else src
+        layout = l
+        val letter = LayoutTransforms.blockReference(l, twinned)
         val minKeyPx = LayoutTransforms.LANDSCAPE_MIN_KEY_DP * density
         val blockPx = when {
             arrangement == null || letter == null -> 0f
@@ -972,7 +998,7 @@ class KeyboardView @JvmOverloads constructor(
         }
         for (k in l.keys) {
             val rect = if (arrangement != null && blockPx > 0f) {
-                LayoutTransforms.applyLandscape(k, w, h, sidePad, arrangement, blockPx)
+                LayoutTransforms.applyLandscape(k, w, h, sidePad, arrangement, blockPx, bridge = !twinned)
             } else {
                 LayoutTransforms.apply(mode, k, w, h, sidePad, splitGapPct / 100f)
             }

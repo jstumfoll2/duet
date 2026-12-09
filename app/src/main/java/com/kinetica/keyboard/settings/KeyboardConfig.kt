@@ -17,6 +17,7 @@ import com.kinetica.keyboard.layout.SymbolRows
 import com.kinetica.keyboard.ui.BackdropFit
 import com.kinetica.keyboard.ui.BarMetrics
 import com.kinetica.keyboard.ui.Hsv
+import com.kinetica.keyboard.ui.TrailLook
 import com.kinetica.keyboard.ui.KeyBorder
 import com.kinetica.keyboard.ui.KeyboardTheme
 import com.kinetica.keyboard.ui.PressEffect
@@ -212,6 +213,10 @@ data class KeyboardConfig(
     /** Raw trail selection; "theme" resolves against the active theme accent. */
     val trailColorMode: String,
     val trailStyle: TrailStyle,
+    /** A fresh trail's width, dp ([com.kinetica.keyboard.ui.TrailLook]). */
+    val trailWidthDp: Int,
+    /** The trail's opacity, percent. */
+    val trailAlphaPct: Int,
     val pressEffect: PressEffect,
     /** The trail, the keys a swipe crosses lit, or both. */
     val swipeLook: SwipeLook,
@@ -557,6 +562,10 @@ data class KeyboardConfig(
             trailColorMode = prefs.getString(Prefs.TRAIL_COLOR, Prefs.DEFAULT_TRAIL_COLOR)
                 ?: Prefs.DEFAULT_TRAIL_COLOR,
             trailStyle = TrailStyle.fromPref(prefs.getString(Prefs.TRAIL_STYLE, Prefs.DEFAULT_TRAIL_STYLE)),
+            trailWidthDp = prefs.getInt(Prefs.TRAIL_WIDTH, TrailLook.WIDTH_DEFAULT)
+                .coerceIn(TrailLook.WIDTH_MIN, TrailLook.WIDTH_MAX),
+            trailAlphaPct = prefs.getInt(Prefs.TRAIL_ALPHA, TrailLook.ALPHA_DEFAULT)
+                .coerceIn(TrailLook.ALPHA_MIN, TrailLook.ALPHA_MAX),
             pressEffect = PressEffect.fromPref(prefs.getString(Prefs.PRESS_EFFECT, Prefs.DEFAULT_PRESS_EFFECT)),
             swipeLook = SwipeLook.fromPref(prefs.getString(Prefs.SWIPE_LOOK, Prefs.DEFAULT_SWIPE_LOOK)),
             keyBorderDp = if (prefs.getBoolean(Prefs.KEY_BORDERS, Prefs.DEFAULT_KEY_BORDERS)) {
@@ -617,7 +626,7 @@ data class KeyboardConfig(
         }
 
         private val PUNCTUATION_MODES =
-            setOf("keep", "remove", "char", "text", "paste", "select_all")
+            setOf("keep", "remove", "char", "text", "paste", "select_all", "emoji")
 
         /**
          * A char/text mode without usable custom content degrades to "keep" (never a blank key),

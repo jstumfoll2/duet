@@ -87,6 +87,7 @@
         <item>Testo a scelta</item>
         <item>Incolla</item>
         <item>Seleziona tutto</item>
+        <item>Selettore emoji</item>
     </string-array>
     <string-array name="trigger_case_entries">
         <item>Esatte: l\'abbreviazione come è scritta</item>
@@ -100,6 +101,7 @@
         <item>Testo a scelta</item>
         <item>Incolla</item>
         <item>Seleziona tutto</item>
+        <item>Selettore emoji</item>
     </string-array>
     <string-array name="autocorrect_entries">
         <item>Spenta</item>

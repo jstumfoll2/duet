@@ -255,6 +255,10 @@ object Prefs {
     const val TRAIL_COLOR_HEX = "pref_trail_color_hex"
     /** classic | glow | dots | comet ([com.kinetica.keyboard.ui.TrailStyle]). */
     const val TRAIL_STYLE = "pref_trail_style"
+    /** A fresh trail's width, dp ([com.kinetica.keyboard.ui.TrailLook]). */
+    const val TRAIL_WIDTH = "pref_trail_width"
+    /** The trail's opacity, percent ([com.kinetica.keyboard.ui.TrailLook]). */
+    const val TRAIL_ALPHA = "pref_trail_alpha"
     /** burst | ripple | sparks | pulse | none ([com.kinetica.keyboard.ui.PressEffect]). */
     const val PRESS_EFFECT = "pref_press_effect"
     /** trail | keys | both ([com.kinetica.keyboard.ui.SwipeLook], upstream Kinetica 2.2.0). */

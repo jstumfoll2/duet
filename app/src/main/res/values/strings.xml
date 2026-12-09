@@ -181,6 +181,8 @@
     <string name="pref_key_sound_summary">The phone\'s key click, at its touch-sound volume. Silent while the ringer is on vibrate or silent</string>
     <string name="pref_vibration_intensity_title">Vibration intensity</string>
     <string name="pref_trail_color_title">Swipe trail colour</string>
+    <string name="pref_trail_width_title">Trail width (dp)</string>
+    <string name="pref_trail_alpha_title">Trail opacity (%)</string>
     <string name="pref_trail_style_title">Trail style</string>
     <string name="pref_press_effect_title">Key press effect</string>
     <string name="pref_swipe_look_title">What a swipe lights up</string>
@@ -341,10 +343,11 @@
     <string name="edge_swipe_space_vertical">The spacebar takes a swipe up or down: sideways moves the cursor</string>
     <string name="chord_kind_label">This chord</string>
     <string name="chord_kind_text">Text</string>
-    <string name="chord_kind_combo">Ctrl + key</string>
+    <string name="chord_kind_combo">Key combination</string>
+    <string name="chord_kind_shift_tab">Shift+Tab</string>
     <!-- Del, Tab, Left, Home, Backspace, Shift+ and Alt+ are what the field accepts: keep them in English. -->
-    <string name="combo_key_unsendable">Not a key Ctrl can press: a letter, a digit, or a name such as Del, Tab or Left</string>
-    <string name="combo_key_hint">Key to press with Ctrl: c, v, a, Del, Backspace, Tab, Left, Home…; Shift+ or Alt+ in front adds that too</string>
+    <string name="combo_key_unsendable">Ctrl, Alt or Shift, then one key: a letter, a digit, or a name such as Del, Tab or Left</string>
+    <string name="combo_key_hint">Ctrl, Alt or Shift and a key: Ctrl+C, Alt+Tab, Shift+Tab, Ctrl+Del, Ctrl+Shift+Left, Ctrl+Home…</string>
     <string name="chord_kind_paste">Paste</string>
     <string name="chord_kind_copy">Copy</string>
     <string name="chord_kind_cut">Cut</string>

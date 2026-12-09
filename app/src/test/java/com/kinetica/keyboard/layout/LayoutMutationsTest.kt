@@ -557,6 +557,19 @@ class LayoutMutationsTest {
     }
 
     @Test
+    fun anEmojiKeyIsThePickersCellWithItsCharacterBehind() {
+        // The picker's own cell as the output, which the IME opens the pane for; the emoji
+        // cell leaves the menu, the character leads it.
+        val comma = LayoutMutations.withCommaKey(LayoutMutations.withEmojiOnComma(bottomRowLayout()), "emoji", "")
+            .keys.first { it.id == "comma" }
+        assertEquals(LayoutMutations.EMOJI_ALTERNATE, comma.output)
+        assertEquals(listOf(","), comma.alternates)
+        val period = LayoutMutations.withPeriodKey(bottomRowLayout(), "emoji", "").keys.first { it.id == "period" }
+        assertEquals(LayoutMutations.EMOJI_ALTERNATE, period.output)
+        assertEquals(listOf(".", "…"), period.alternates)
+    }
+
+    @Test
     fun removingTheCommaHandsItsEmojiToThePeriod() {
         // The handover rule, and why the two functions cannot be applied in either order.
         val withEmoji = LayoutMutations.withEmojiOnComma(bottomRowLayout())

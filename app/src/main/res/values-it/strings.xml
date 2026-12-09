@@ -154,6 +154,8 @@
     <string name="pref_key_sound_summary">Il clic dei tasti del telefono, al volume dei suoni al tocco. In silenzio quando la suoneria è su vibrazione o silenziosa</string>
     <string name="pref_vibration_intensity_title">Intensità della vibrazione</string>
     <string name="pref_trail_color_title">Colore della scia</string>
+    <string name="pref_trail_width_title">Spessore della scia (dp)</string>
+    <string name="pref_trail_alpha_title">Opacità della scia (%)</string>
     <string name="pref_trail_style_title">Stile della scia</string>
     <string name="pref_press_effect_title">Effetto alla pressione</string>
     <string name="pref_swipe_look_title">Cosa illumina uno swipe</string>
@@ -297,9 +299,10 @@
     <string name="shortcut_key_shift">Shift</string>
     <string name="chord_kind_label">Questo accordo</string>
     <string name="chord_kind_text">Testo</string>
-    <string name="chord_kind_combo">Ctrl + tasto</string>
-    <string name="combo_key_unsendable">Non è un tasto che Ctrl può premere: una lettera, una cifra o un nome come Del, Tab o Left</string>
-    <string name="combo_key_hint">Tasto da premere con Ctrl: c, v, a, Del, Backspace, Tab, Left, Home…; Shift+ o Alt+ davanti aggiunge anche quello</string>
+    <string name="chord_kind_combo">Combinazione di tasti</string>
+    <string name="chord_kind_shift_tab">Maiusc+Tab</string>
+    <string name="combo_key_unsendable">Ctrl, Alt o Maiusc, poi un tasto: una lettera, una cifra o un nome come Del, Tab o Left</string>
+    <string name="combo_key_hint">Ctrl, Alt o Maiusc e un tasto: Ctrl+C, Alt+Tab, Maiusc+Tab, Ctrl+Del, Ctrl+Shift+Left, Ctrl+Home…</string>
     <string name="chord_kind_paste">Incolla</string>
     <string name="chord_kind_copy">Copia</string>
     <string name="chord_kind_cut">Taglia</string>
