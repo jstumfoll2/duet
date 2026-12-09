@@ -14,6 +14,9 @@ class TapCalibrationTest {
 
     private fun code(c: Char) = g.alphabet.codeOf(c)
 
+    // Just past the line between `u` and the `j` below it: raw, such a tap reads `j`.
+    private val pastLine = (g.centerY(code('j')) - g.centerY(code('u'))) / 2f + 0.05f
+
     /** Taps on [c] that all land [dy] kw below its centre, one word each. */
     private fun lowTaps(c: Char, dy: Float, n: Int, from: Int = 0): List<LabelledTap> =
         (0 until n).map { LabelledTap(StreamId.RIGHT, g.centerX(code(c)), g.centerY(code(c)) + dy, code(c), from + it) }
@@ -26,13 +29,13 @@ class TapCalibrationTest {
 
     @Test
     fun aKeyTappedLowReadsALowTapAsItself() {
-        // A thumb that lands 0.45 kw under `u`, on the line to `j`, every time.
-        val taps = lowTaps('u', 0.45f, 12)
+        // A thumb that lands under `u`, just over the line to `j`, every time.
+        val taps = lowTaps('u', pastLine, 12)
         val fit = TapCalibration.fit(taps, g)
         assertTrue(fit.dy(StreamId.RIGHT, code('u')) > 0.25f)
         val u = code('u')
         val x = g.centerX(u)
-        val y = g.centerY(u) + 0.6f
+        val y = g.centerY(u) + pastLine
         assertEquals(code('j'), g.letterNear(x, y))
         assertEquals(u, TapCalibration.tapCode(fit, StreamId.RIGHT, x, y, code('j'), g))
         // The other thumb has no habit of its own: its taps read as drawn.
@@ -49,7 +52,7 @@ class TapCalibrationTest {
 
     @Test
     fun aHeldOutCheckCountsWhatTheFitGains() {
-        val taps = lowTaps('u', 0.6f, 10)
+        val taps = lowTaps('u', pastLine, 10)
         val check = TapCalibration.heldOut(taps, g)
         assertEquals(10, check.taps)
         assertEquals(0, check.rawHits)
