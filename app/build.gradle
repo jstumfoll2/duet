@@ -30,8 +30,8 @@ android {
         applicationId "io.github.jstumfoll2.duet"
         minSdk 26
         targetSdk 34
-        versionCode 139
-        versionName "3.1.0"
+        versionCode 140
+        versionName "3.2.0"
         // Only for the website's screenshot tour (src/androidTest, run by site-media.yml).
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
