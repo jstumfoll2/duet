@@ -257,6 +257,11 @@ object Prefs {
     const val TRAIL_STYLE = "pref_trail_style"
     /** A fresh trail's width, dp ([com.kinetica.keyboard.ui.TrailLook]). */
     const val TRAIL_WIDTH = "pref_trail_width"
+    /** Taps read through this phone's tap calibration where one applies (upstream Kinetica 3.3). */
+    const val TAP_CALIBRATION = "pref_tap_calibration"
+    /** The row that opens the tap calibration screen. */
+    const val TAP_CALIBRATION_SCREEN = "pref_tap_calibration_screen"
+    const val DEFAULT_TAP_CALIBRATION = false
     /** The trail's opacity, percent ([com.kinetica.keyboard.ui.TrailLook]). */
     const val TRAIL_ALPHA = "pref_trail_alpha"
     /** burst | ripple | sparks | pulse | none ([com.kinetica.keyboard.ui.PressEffect]). */

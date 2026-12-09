@@ -73,6 +73,8 @@ data class EditorState(
      * rarely a word. Swipes still decode, since a swipe has no literal reading.
      */
     val noSuggestions: Boolean = false,
+    /** Duet's own tap calibration screen: the word this field's taps are meant as, or null. */
+    val calibrationWord: String? = null,
 ) {
     /** A class-0 field: keys only, no word in hand, no rewrite, no autospace, no bar. */
     val raw: Boolean get() = fieldKind == FieldKind.RAW
@@ -112,6 +114,21 @@ data class EditorState(
         /** The private option that sets [noRecent]. */
         const val NO_RECENT_OPTION = "com.kinetica.keyboard.noRecent"
 
+        /**
+         * The private option the tap calibration screen puts on its field, the word to tap after
+         * the `=` (upstream Kinetica 3.3). Read from the keyboard's own package only; letters only.
+         */
+        const val CALIBRATE_OPTION = "com.kinetica.keyboard.calibrate="
+
+        internal fun calibrationWord(privateImeOptions: String?, fieldPackage: String?, ownPackage: String?): String? {
+            if (ownPackage == null || fieldPackage != ownPackage) return null
+            val option = privateImeOptions?.split(',')?.map { it.trim() }?.firstOrNull { it.startsWith(CALIBRATE_OPTION) }
+            return option?.removePrefix(CALIBRATE_OPTION)?.takeIf { w -> w.isNotEmpty() && w.all { it.isLetter() } }
+        }
+
+        /** The calibration field's options: no recent words grown from its prompts, and its word. */
+        fun calibrationField(word: String): String = "$NO_RECENT_OPTION,$CALIBRATE_OPTION$word"
+
         internal fun asksForOneToken(privateImeOptions: String?): Boolean =
             privateImeOptions?.split(',')?.any { it.trim() == ONE_TOKEN_OPTION } == true
 
@@ -121,7 +138,7 @@ data class EditorState(
             addressField = false,
         )
 
-        fun from(info: EditorInfo?): EditorState {
+        fun from(info: EditorInfo?, ownPackage: String? = null): EditorState {
             if (info == null) return DEFAULT
             val inputType = info.inputType
             val cls = inputType and InputType.TYPE_MASK_CLASS
@@ -186,6 +203,7 @@ data class EditorState(
                 fieldKind = kind,
                 noRecent = info.privateImeOptions?.split(',')?.any { it.trim() == NO_RECENT_OPTION } == true,
                 noSuggestions = noSuggestions,
+                calibrationWord = calibrationWord(info.privateImeOptions, info.packageName, ownPackage),
             )
         }
     }

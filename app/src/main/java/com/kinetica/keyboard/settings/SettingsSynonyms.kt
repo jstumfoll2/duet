@@ -61,6 +61,8 @@ object SettingsSynonyms {
         Prefs.nightTwin(Prefs.THEME_MODE) to listOf("night", "dark mode", "evening", "notte", "tema scuro"),
         Prefs.TRAIL_COLOR_HEX to listOf("trail", "swipe", "hex", "rgb", "exact", "picker"),
         Prefs.TRAIL_COLOR to listOf("swipe", "gesture", "line", "path", "rainbow"),
+        Prefs.TAP_CALIBRATION_SCREEN to listOf("calibrate", "accuracy", "offset", "thumb", "miss", "fat finger", "precisione"),
+        Prefs.TAP_CALIBRATION to listOf("calibrate", "accuracy", "offset", "thumb", "precisione"),
         Prefs.TRAIL_WIDTH to listOf("swipe", "trail", "line", "thick", "thin", "size", "stroke"),
         Prefs.TRAIL_ALPHA to listOf("swipe", "trail", "opacity", "transparent", "alpha", "faint"),
         Prefs.TRAIL_STYLE to listOf("swipe", "trail", "glow", "neon", "dots", "comet", "sparkle", "effect"),

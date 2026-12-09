@@ -215,6 +215,8 @@ data class KeyboardConfig(
     val trailStyle: TrailStyle,
     /** A fresh trail's width, dp ([com.kinetica.keyboard.ui.TrailLook]). */
     val trailWidthDp: Int,
+    /** Taps are read through this phone's calibration where one applies ([Prefs.TAP_CALIBRATION]). */
+    val tapCalibration: Boolean,
     /** The trail's opacity, percent. */
     val trailAlphaPct: Int,
     val pressEffect: PressEffect,
@@ -562,6 +564,7 @@ data class KeyboardConfig(
             trailColorMode = prefs.getString(Prefs.TRAIL_COLOR, Prefs.DEFAULT_TRAIL_COLOR)
                 ?: Prefs.DEFAULT_TRAIL_COLOR,
             trailStyle = TrailStyle.fromPref(prefs.getString(Prefs.TRAIL_STYLE, Prefs.DEFAULT_TRAIL_STYLE)),
+            tapCalibration = prefs.getBoolean(Prefs.TAP_CALIBRATION, Prefs.DEFAULT_TAP_CALIBRATION),
             trailWidthDp = prefs.getInt(Prefs.TRAIL_WIDTH, TrailLook.WIDTH_DEFAULT)
                 .coerceIn(TrailLook.WIDTH_MIN, TrailLook.WIDTH_MAX),
             trailAlphaPct = prefs.getInt(Prefs.TRAIL_ALPHA, TrailLook.ALPHA_DEFAULT)

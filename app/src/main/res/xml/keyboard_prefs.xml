@@ -63,6 +63,21 @@
                     app:singleLineTitle="false"
                     android:summary="@string/pref_peck_mode_summary"
                     android:defaultValue="false" />
+                <Preference
+                    android:key="pref_tap_calibration_screen"
+                    android:title="@string/pref_tap_calibration_screen_title"
+                    app:singleLineTitle="false"
+                    android:summary="@string/pref_tap_calibration_screen_summary">
+                    <intent
+                        android:targetPackage="@string/app_pkg"
+                        android:targetClass="com.kinetica.keyboard.settings.TapCalibrationActivity" />
+                </Preference>
+                <SwitchPreferenceCompat
+                    android:key="pref_tap_calibration"
+                    android:title="@string/pref_tap_calibration_title"
+                    app:singleLineTitle="false"
+                    android:summary="@string/pref_tap_calibration_summary"
+                    android:defaultValue="false" />
             </PreferenceCategory>
             <PreferenceCategory android:title="@string/pref_cat_predictions">
                 <SwitchPreferenceCompat

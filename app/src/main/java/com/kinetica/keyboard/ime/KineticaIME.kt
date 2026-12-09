@@ -137,7 +137,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.Callbacks {
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    internal val mainHandler = Handler(Looper.getMainLooper())
     private val backdrop by lazy { BackdropLoader(this, mainHandler) }
 
     /** The spacebar's words per minute (TypingSpeed), and the touch span of the word in hand. */
@@ -209,7 +209,10 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
     private val learnedStore by lazy { LearnedStore(this, dbExecutor) }
 
     private val ich = InputConnectionHelper(connection = { currentInputConnection }, raw = { editorState.raw })
-    private val engine = GestureEngine(this)
+    internal val engine = GestureEngine(this)
+
+    /** Tap calibration (upstream Kinetica 3.3): applies a fit, runs the calibration screen's words, checks live. */
+    internal val tapCalibrator = TapCalibrator(this)
     private val shift = ShiftState()
 
     // Populated asynchronously once the dictionary is parsed.
@@ -385,7 +388,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
     /** Floats [containerView] when the setting is on. */
     private val floating = FloatingKeyboard(this)
     private var emojiPicker: EmojiPickerView? = null
-    private var currentGeometry: KeyboardGeometry? = null
+    internal var currentGeometry: KeyboardGeometry? = null
 
     /** The letters of the board on screen: a tap's code is a code of this alphabet. */
     private val boardAlphabet: Alphabet get() = currentGeometry?.alphabet ?: Alphabet.LATIN
@@ -399,9 +402,10 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
     /** The open field and its privacy ([FieldSession]). */
     private val fieldSession = FieldSession()
 
-    private val editorState: EditorState get() = fieldSession.state
+    internal val editorState: EditorState get() = fieldSession.state
 
-    private lateinit var config: KeyboardConfig
+    internal lateinit var config: KeyboardConfig
+        private set
 
     // Word-in-progress bookkeeping (main thread only).
     private val tentative = TentativeText()
@@ -790,6 +794,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                 fieldSession.setIncognito(config.incognito)
             }
             if (config.emojiSuggestions != previous.emojiSuggestions) refreshEmojiOffer()
+            if (config.tapCalibration != previous.tapCalibration) tapCalibrator.apply("switch")
             if (config.peckMode != previous.peckMode) {
                 // Entering or leaving literal mode mid-word would leave a
                 // half-tracked tentative; settle it as plain text first.
@@ -1456,7 +1461,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         // skips onFinishInput, and abandoning after the new state is set would let a password
         // field's buffer reach the DEV trace once the same view turns into a plain field.
         fieldSession.start(
-            EditorState.from(attribute),
+            EditorState.from(attribute, packageName),
             FieldClass.of(attribute?.inputType ?: 0, attribute?.imeOptions ?: 0),
             config.incognito,
         ) {
@@ -1503,6 +1508,8 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         updateAutoShift()
         reloadChords()
         emojiStore.reload()
+        // The calibration field reads taps raw; every other field reads them through the fit.
+        tapCalibrator.onStart()
         writeDictation(attribute)
     }
 
@@ -1726,6 +1733,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
 
     override fun onTokenFinalized(token: InputToken) {
         endPreview()
+        if (editorState.calibrationWord != null) tapCalibrator.runToken(token)
         // A new touch while a dip's words are still owed: the user has moved on.
         if (!payingDip && dipWords.isNotEmpty()) {
             mainHandler.removeCallbacks(payDip)
@@ -1811,6 +1819,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                 // the word inside this call, so an earlier clear would be undone by the
                 // reload and the token's decode would stay suppressed.
                 seededWithoutTokens = false
+                if (token is TapToken) tapCalibrator.noteTap(token)
                 comp?.onToken(token)
             }
             is SwipeToken -> {
@@ -2318,6 +2327,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             when (key.type) {
                 KeyType.CHAR -> if (!markApostrophe(key) && !joinApostrophe(key)) onPunctuation(key.output)
                 KeyType.SPACE -> {
+                    if (editorState.calibrationWord != null) tapCalibrator.runWordEnd()
                     onSpace()
                     if (lettersAfterSpace(config.lettersAfterSpace, keyboardView?.shownBoard)) {
                         keyboardView?.setKeyboardLayout(alphaLayout())
@@ -2343,6 +2353,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
 
         override fun onGeometryChanged(geometry: KeyboardGeometry) {
             currentGeometry = geometry
+            tapCalibrator.apply("board")
             predictor?.geometry = geometry
             previewPredictor?.geometry = geometry
             secondaryPredictor?.geometry = geometry
@@ -4346,7 +4357,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
      * Shows [text] on the spacebar for [SPACEBAR_NOTICE_MS]. A second notice replaces the
      * first and restarts the clock, so two quick taps never leave a stale one behind.
      */
-    private fun showSpacebarNotice(text: String) {
+    internal fun showSpacebarNotice(text: String) {
         mainHandler.removeCallbacks(spacebarNoticeRunnable)
         keyboardView?.spacebarNotice = text
         mainHandler.postDelayed(spacebarNoticeRunnable, SPACEBAR_NOTICE_MS)
@@ -5314,6 +5325,8 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
      * acts on; hold-repeat and the other routes here (emoji panel, shortcuts) delete letters.
      */
     private fun onBackspace(tap: Boolean = false) {
+        // Any delete in the calibration field starts its word again.
+        if (editorState.calibrationWord != null) tapCalibrator.runReset()
         if (consumeCtrl("backspace")) return
         // A raw field: one delete key per press, as AOSP's keyboard sends there. Nothing is read
         // back, no word is in hand, and the selection is the app's to delete.
@@ -5707,6 +5720,8 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         ich.replaceBeforeCursor(span, replacement + tail)
         expectAfter(span, replacement.length + tail.length, rewritesWord = true)
         lastCommit.onReplaced(replacement)
+        // The taps meant the word picked.
+        tapCalibrator.retarget(current, replacement)
         recentWords.onReplaced(0, replacement)
         learnRetype(current, replacement, languageOf(replacement))
         noteUsageCorrection()
@@ -6389,6 +6404,8 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         val reviseTokens = if (decoder().previousWordFix) composer?.tokensSnapshot() else null
         val reviseNext = lastCandidates
         val revisePrev = revision.onCommit(word, lastCandidates, lastCommitDeliberate, decoder().previousWordFix)
+        // The taps, for the calibration's live check, read before the commit clears them.
+        val tapped = if (tapCalibrator.watching) composer?.tokensSnapshot() else null
         composer?.commitWord(word.lowercase())
         grammarFix = null
         if (!previousDeliberate) fixPreviousWord(word)
@@ -6407,6 +6424,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         lastLiteral = ""
         suggestionBar?.clearSuggestions()
         lastCommitLearned = null
+        var calibrationLearned = false
         if (word.isNotEmpty() && !editorState.teachesNothing) {
             // Every commit (top prediction, tapped correction or manual typing) is one unit of
             // personal evidence, filed to the dictionary the word came from by its per-word
@@ -6425,6 +6443,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                     caseVote(word, proposal, held, textBefore, casesFor(filed)[word.lowercase()]?.display, filed, commonWord(word, filed)),
                 )
                 takeBack.learnedWord(word, filed)
+                calibrationLearned = true
                 // The pair is learned from the same evidence as the word, under the same
                 // guards. composer.commitWord has already pushed, so the predecessor is the
                 // second-from-last context entry; lastCommit is emptied on every field change.
@@ -6434,6 +6453,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         // Not under the learning guard above, and not the same condition: see
         // showsCorrectionStrip. With recent words on, the alternatives are already in the
         // word's column, so the strip gives the bar back to next-word predictions.
+        if (word.isNotEmpty()) tapCalibrator.committed(word, tapped, calibrationLearned)
         val strip = showsCorrectionStrip(word, editorState.offersCorrections, options.size) && !config.recentWords
         if (word.isNotEmpty()) lastCommit.onCommit(word, strip, options.drop(1), correctionLanguages)
         // The letters as typed lead a corrected word's column: the strip's way back from a wrong
