@@ -939,4 +939,16 @@
     <string name="pref_shift_tap_recases_summary">With the cursor inside a word, or text selected, a tap on shift turns it lowercase, Title case, UPPERCASE in turn. Elsewhere shift works as before</string>
     <string name="pref_hold_menu_on_lift_title">Open the long-press menu on lift</string>
     <string name="pref_hold_menu_on_lift_summary">A hold past the long-press time opens the menu when you lift, then a tap picks. Sliding away first cancels it. Allows a very short long-press time</string>
+    <string name="pref_swipe_ticks_title">Tick for each key a swipe crosses</string>
+    <string name="pref_swipe_ticks_summary">A short buzz as a stroke runs over each new key, separate from key vibration</string>
+    <string name="pref_swipe_tick_strength_title">Tick strength</string>
+    <string name="pref_swipe_tick_gap_title">Least time between ticks (ms)</string>
+    <string name="pref_swipe_tick_gap_summary">On a fast stroke over close keys a tick is skipped, so it never hums</string>
+    <string name="pref_enter_corrects_title">Enter accepts a correction</string>
+    <string name="pref_enter_corrects_summary">When a tapped word would be corrected. Always: Enter writes the correction, as a space does. Only on a new line: where Enter runs the app\'s action, such as search or send, the word goes as typed. Never: Enter always leaves the word as typed</string>
+    <string name="pref_dictation_keyboard_title">Keyboard for the voice key</string>
+    <string name="pref_dictation_keyboard_summary_auto">Automatic: a voice keyboard if one is turned on, else the phone\'s speech recognizer. Choose any keyboard to use its own voice button.</string>
+    <string name="pref_dictation_keyboard_summary_set">%1$s. The voice key switches to it.</string>
+    <string name="pref_dictation_keyboard_summary_off">The keyboard you chose is not turned on. The voice key works automatically until you turn it on in the phone\'s keyboard settings.</string>
+    <string name="pref_dictation_keyboard_auto">Automatic</string>
 </resources>

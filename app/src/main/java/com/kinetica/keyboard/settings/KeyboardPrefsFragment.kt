@@ -41,6 +41,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.kinetica.keyboard.R
 import com.kinetica.keyboard.engine.Alphabet
 import com.kinetica.keyboard.ime.AlphaLayouts
+import com.kinetica.keyboard.ime.VoiceInput
 import com.kinetica.keyboard.keys.ActionRow
 import com.kinetica.keyboard.layout.LandscapeArrangement
 import com.kinetica.keyboard.layout.LayoutLoader
@@ -106,6 +107,7 @@ class KeyboardPrefsFragment : PreferenceFragmentCompat() {
         wireFingerOffsetsReset()
         wireSizePreview()
         wireNowFormats()
+        wireDictationKeyboard()
         showVersion()
     }
 
@@ -144,6 +146,7 @@ class KeyboardPrefsFragment : PreferenceFragmentCompat() {
         // the request is held and spent here, once, whichever way it arrived.
         applyReveal()
         refreshBackdropRow()
+        refreshDictationKeyboard()
         refreshChangedRows()
         // Back from a calibration run, or the keyboard stopped a fit while away.
         refreshCalibrationRow()
@@ -1182,6 +1185,45 @@ class KeyboardPrefsFragment : PreferenceFragmentCompat() {
     }
 
     /** The row says whether an image is set; its two opacities only act while one is. */
+    private fun wireDictationKeyboard() {
+        findPreference<Preference>(Prefs.DICTATION_KEYBOARD)?.setOnPreferenceClickListener {
+            pickDictationKeyboard()
+            true
+        }
+        refreshDictationKeyboard()
+    }
+
+    /**
+     * The voice key's keyboard (upstream Kinetica 4.0): automatic, or any keyboard turned on, for one
+     * whose own voice button the user prefers. One turned off is not listed.
+     */
+    private fun pickDictationKeyboard() {
+        val ctx = context ?: return
+        val keyboards = VoiceInput.keyboards(ctx)
+        val rows = listOf(getString(R.string.pref_dictation_keyboard_auto)) +
+            keyboards.map { it.loadLabel(ctx.packageManager).toString() }
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.pref_dictation_keyboard_title)
+            .setItems(rows.toTypedArray()) { _, which ->
+                VoiceInput.choose(ctx, if (which == 0) null else keyboards[which - 1].id)
+                refreshDictationKeyboard()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun refreshDictationKeyboard() {
+        val pref = findPreference<Preference>(Prefs.DICTATION_KEYBOARD) ?: return
+        val ctx = context ?: return
+        val chosen = VoiceInput.chosen(ctx)
+        val keyboard = chosen?.let { id -> VoiceInput.keyboards(ctx).firstOrNull { it.id == id } }
+        pref.summary = when {
+            chosen == null -> getString(R.string.pref_dictation_keyboard_summary_auto)
+            keyboard == null -> getString(R.string.pref_dictation_keyboard_summary_off)
+            else -> getString(R.string.pref_dictation_keyboard_summary_set, keyboard.loadLabel(ctx.packageManager))
+        }
+    }
+
     private fun refreshBackdropRow() {
         val row = findPreference<Preference>(BACKDROP_ROW_KEY) ?: return
         val ctx = context ?: return

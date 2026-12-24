@@ -450,4 +450,14 @@
         <item>Newest added</item>
         <item>Last used</item>
     </string-array>
+    <string-array name="enter_corrects_entries">
+        <item>Always</item>
+        <item>Only on a new line</item>
+        <item>Never</item>
+    </string-array>
+    <string-array name="enter_corrects_values" translatable="false">
+        <item>always</item>
+        <item>newline</item>
+        <item>never</item>
+    </string-array>
 </resources>

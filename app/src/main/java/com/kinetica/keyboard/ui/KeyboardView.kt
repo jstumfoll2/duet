@@ -139,6 +139,9 @@ class KeyboardView @JvmOverloads constructor(
         /** Any key-down; the service decides whether to vibrate. */
         fun onKeyPressFeedback(key: Key)
 
+        /** A swipe crossed into a new key: the service decides whether to tick. */
+        fun onSwipeKeyCrossed() = Unit
+
         /**
          * Spacebar tapped inside its spaceless zone: end the word, write no space. Its own
          * callback, not a flag on [onKeyTap]: only the service knows what ending a word means.
@@ -911,6 +914,8 @@ class KeyboardView @JvmOverloads constructor(
 
     /** Swipe path entered a new key: cycle the trail hue and burst the key. */
     fun onEngineKeyTransition(streamId: StreamId, code: Int) {
+        // Felt, not drawn: the tick does not wait on the trail, the look or zen.
+        listener?.onSwipeKeyCrossed()
         if (zenMode || !trailsEnabled) return
         // Stepped with the trail hidden too: the lit keys take their colour from it.
         trailRenderer.bumpHue(streamId)

@@ -73,6 +73,12 @@ data class KeyboardConfig(
     val zenMode: Boolean,
     val vibration: Boolean,
     val vibrationIntensity: Int,
+    /** A tick for each key a swipe crosses ([com.kinetica.keyboard.ime.SwipeTicks]), its strength and gap. */
+    val swipeTicks: Boolean = Prefs.DEFAULT_SWIPE_TICKS,
+    /** When Enter lets a tapped word's correction in ([EnterCorrects]). */
+    val enterCorrects: EnterCorrects = EnterCorrects.ALWAYS,
+    val swipeTickStrength: Int = com.kinetica.keyboard.ime.SwipeTicks.DEFAULT_STRENGTH,
+    val swipeTickGapMs: Int = com.kinetica.keyboard.ime.SwipeTicks.DEFAULT_GAP_MS,
     val trailBaseHue: Float,
     /** Saturation and brightness the trail and press effects draw at; an exact colour sets both. */
     val trailSaturation: Float,
@@ -396,6 +402,12 @@ data class KeyboardConfig(
             vibrationIntensity = prefs.getInt(
                 Prefs.VIBRATION_INTENSITY, Prefs.DEFAULT_VIBRATION_INTENSITY,
             ).coerceIn(1, 3),
+            swipeTicks = prefs.getBoolean(Prefs.SWIPE_TICKS, Prefs.DEFAULT_SWIPE_TICKS),
+            enterCorrects = EnterCorrects.fromPref(prefs.getString(Prefs.ENTER_CORRECTS, Prefs.DEFAULT_ENTER_CORRECTS)),
+            swipeTickStrength = prefs.getInt(Prefs.SWIPE_TICK_STRENGTH, com.kinetica.keyboard.ime.SwipeTicks.DEFAULT_STRENGTH)
+                .coerceIn(com.kinetica.keyboard.ime.SwipeTicks.STRENGTH_MIN, com.kinetica.keyboard.ime.SwipeTicks.STRENGTH_MAX),
+            swipeTickGapMs = prefs.getInt(Prefs.SWIPE_TICK_GAP_MS, com.kinetica.keyboard.ime.SwipeTicks.DEFAULT_GAP_MS)
+                .coerceIn(com.kinetica.keyboard.ime.SwipeTicks.GAP_MIN_MS, com.kinetica.keyboard.ime.SwipeTicks.GAP_MAX_MS),
             trailBaseHue = trailHue(prefs),
             trailSaturation = trailTone(prefs).first,
             backdropStamp = prefs.getString(Prefs.BACKDROP, "") ?: "",

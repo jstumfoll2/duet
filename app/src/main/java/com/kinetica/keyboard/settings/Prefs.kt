@@ -249,6 +249,16 @@ object Prefs {
     const val ZEN_MODE = "pref_zen_mode"
     const val VIBRATION = "pref_vibration"
     const val VIBRATION_INTENSITY = "pref_vibration_intensity"
+    /** A tick for each key a swipe crosses ([com.kinetica.keyboard.ime.SwipeTicks]); not under Vibration. */
+    const val SWIPE_TICKS = "pref_swipe_ticks"
+    /** When Enter lets a tapped word's correction in: `always`, `newline` or `never` ([EnterCorrects]). */
+    const val ENTER_CORRECTS = "pref_enter_corrects"
+    /** The input method id the voice key switches to; unset is automatic ([com.kinetica.keyboard.ime.VoiceInput]). */
+    const val DICTATION_KEYBOARD = "pref_dictation_keyboard"
+    /** The tick's strength, percent. */
+    const val SWIPE_TICK_STRENGTH = "pref_swipe_tick_strength"
+    /** The least time between two ticks, ms. */
+    const val SWIPE_TICK_GAP_MS = "pref_swipe_tick_gap_ms"
     const val TRAIL_COLOR = "pref_trail_color"
     const val TRAIL_COLOR_CUSTOM_HUE = "pref_trail_color_custom_hue"
     /** `#RRGGBB` for the "exact" trail colour; blank until one is picked. */
@@ -949,6 +959,8 @@ object Prefs {
     const val DEFAULT_AUTOSPACE_SMART = true
     const val DEFAULT_ZEN = false
     const val DEFAULT_VIBRATION = true
+    const val DEFAULT_SWIPE_TICKS = false
+    const val DEFAULT_ENTER_CORRECTS = "always"
     const val DEFAULT_VIBRATION_INTENSITY = 2
     const val DEFAULT_TRAIL_COLOR = "rainbow"
     const val DEFAULT_TRAIL_STYLE = "classic"
