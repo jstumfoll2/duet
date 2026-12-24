@@ -24,6 +24,12 @@ object EmojiAssetFiles {
 
     val catalog: EmojiCatalog by lazy { EmojiCatalog.parse(lines("emoji.tsv").asSequence()) }
 
+    val kaomoji: EmojiCatalog by lazy { EmojiCatalog.parse(lines("kaomoji.tsv").asSequence()) }
+
+    /** The top [n] kaomoji for [query], searched on their own lines' words. */
+    fun kaomojiTop(query: String, n: Int = EmojiSearch.RESULTS): List<String> =
+        EmojiSearch.rank(query, kaomoji.entries, listOf(kaomoji.ownWords()), limit = n).map { it.ch }
+
     private val words = HashMap<String, List<EmojiCatalog.Words>>()
 
     fun words(lang: String): List<EmojiCatalog.Words> =

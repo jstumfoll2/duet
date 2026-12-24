@@ -241,6 +241,10 @@ F-Droid.
   "red heart" finds ❤️, "fuego" finds 🔥, "dogs" finds 🐶) from a small letter board inside the panel. The hand
   in the panel's footer sets a default skin tone, and a long press on a hand or person picks a tone
   for that emoji alone, which is remembered. The bar's emoji suggestions use the same tones.
+- **Kaomoji.** The last tab of the emoji panel, (^‿^), holds upstream Kinetica 4.0's 202 text
+  faces in seven groups (Happy, Love, Sad, Angry, Surprise, Animals, Actions), three to a row,
+  with your most used ones first. Search finds them after the emoji: "shrug" gives `¯\_(ツ)_/¯`,
+  "table flip" gives `(╯°□°)╯︵ ┻━┻`.
 - **Theme presets.** Pure black (AMOLED), Ocean, Forest, Sunset, Paper, Lavender and High
   contrast, in Keyboard theme next to Duet dark, Material You and Custom colour. Duet dark stays
   the default.
@@ -728,6 +732,9 @@ en, it, es, pl, cs, nl, de, fr, no, ru, uk, he and ar.
   enabled languages' words plus English, accents ignored (`cafe` finds ☕ in Spanish). Skin tones
   are added when shown, not stored in the asset, and a toned form the font cannot draw falls back
   to the plain emoji.
+- Kaomoji: `assets/emoji/kaomoji.tsv`, written for upstream Kinetica 4.0 (GPL-3.0-or-later).
+  A group line's third field is its column count. A kaomoji is checked against the font a
+  character at a time, since a run of glyphs never passes the one-glyph check.
 
 ### Open keyboard dictionaries (from Kinetica)
 

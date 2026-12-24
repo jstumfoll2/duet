@@ -78,6 +78,8 @@ emoji-test.txt 16.0: https://www.unicode.org/Public/emoji/16.0/
 The search words in every language are derived from Unicode CLDR 46
 annotations: https://cldr.unicode.org/
 A few English search words were written for this project.
+The kaomoji (emoji/kaomoji.tsv) were written for upstream Kinetica 4.0.0
+(GPL-3.0-or-later, Elia Zanella and the Kinetica contributors).
 
 UNICODE LICENSE V3
 

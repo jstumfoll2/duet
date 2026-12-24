@@ -693,6 +693,7 @@
     <string name="pref_comma_custom_title">Testo a scelta del tasto virgola</string>
     <string name="pref_comma_custom_summary">Usato dalle opzioni carattere e testo a scelta qui sopra</string>
     <string name="emoji_recent">Usate spesso</string>
+    <string name="emoji_kaomoji">Kaomoji</string>
     <string name="emoji_search">Cerca emoji</string>
     <string name="emoji_search_hint">Cerca emoji</string>
     <string name="emoji_search_close">Torna alle schede emoji</string>
