@@ -224,4 +224,42 @@ class DictionaryMergerTest {
         // A real pair's plain spelling is in the bundled list already, so it is not this case.
         assertFalse(DictionaryMerger.leavesAccentsOff("e", setOf("e", "è"), setOf("e")))
     }
+
+    @Test
+    fun anImportKeepsItsStrongestAdditionsUpToTheCap() {
+        // Out of frequency order, as a list may be: the cap keeps the three strongest, not the
+        // first three, and a tie keeps the word seen first.
+        val aosp = """
+             word=weak,f=10
+             word=strong,f=250
+             word=tiefirst,f=120
+             word=middle,f=200
+             word=tiesecond,f=120
+        """.trimIndent()
+        val result = DictionaryMerger.merge(primary, reader(aosp), "en", maxAdded = 3)
+        val words = result.rows.map { it.first }
+        assertTrue("strong" in words)
+        assertTrue("middle" in words)
+        assertTrue("tiefirst" in words)
+        assertFalse("tiesecond" in words)
+        assertFalse("weak" in words)
+        assertEquals(3, result.added)
+        assertEquals(2, result.dropped)
+        assertEquals(5, result.aospParsed)
+        // Every bundled row stays, at its own count.
+        for ((w, c) in primary) assertEquals(c, result.rows.first { it.first == w }.second)
+        assertEquals(primary.size + 3, result.rows.size)
+    }
+
+    @Test
+    fun aCapOfZeroKeepsTheBundledListAlone() {
+        val aosp = """
+             word=hello,f=255
+             word=world,f=200
+        """.trimIndent()
+        val result = DictionaryMerger.merge(primary, reader(aosp), "en", maxAdded = 0)
+        assertEquals(primary.sortedByDescending { it.second }, result.rows)
+        assertEquals(0, result.added)
+        assertEquals(2, result.dropped)
+    }
 }

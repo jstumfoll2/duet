@@ -99,6 +99,8 @@ data class KeyboardConfig(
     /** The spacebar's own lead-in before a tap is a spacebar chord. */
     val spaceChordArmMs: Long,
     val retypeAvoidsRejected: Boolean,
+    /** Retype again right after a retype deletes the word before ([Prefs.RETYPE_CHAIN]). */
+    val retypeChain: Boolean = Prefs.DEFAULT_RETYPE_CHAIN,
     /** Use the learned thumb positions ([Prefs.FINGER_OFFSETS]). */
     val fingerOffsets: Boolean,
     val autocorrectConfidence: Float?,   // null = autocorrect off
@@ -434,6 +436,7 @@ data class KeyboardConfig(
             retypeAvoidsRejected = prefs.getBoolean(
                 Prefs.RETYPE_AVOIDS_REJECTED, Prefs.DEFAULT_RETYPE_AVOIDS_REJECTED,
             ),
+            retypeChain = prefs.getBoolean(Prefs.RETYPE_CHAIN, Prefs.DEFAULT_RETYPE_CHAIN),
             fingerOffsets = prefs.getBoolean(Prefs.FINGER_OFFSETS, Prefs.DEFAULT_FINGER_OFFSETS),
             autocorrectConfidence = when (
                 prefs.getString(Prefs.AUTOCORRECT_LEVEL, Prefs.DEFAULT_AUTOCORRECT_LEVEL)

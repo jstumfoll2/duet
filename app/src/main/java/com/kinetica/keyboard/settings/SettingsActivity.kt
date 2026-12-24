@@ -11,6 +11,7 @@ import android.widget.FrameLayout
 import android.widget.ListView
 import android.widget.SimpleAdapter
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
@@ -39,9 +40,29 @@ class SettingsActivity :
     private var results: ListView? = null
     private var shown: List<SettingsIndex.Entry> = emptyList()
     private var searchItem: MenuItem? = null
+    private var memory = SearchMemory()
+
+    // The collapse blanks the field on its way out; that change is no query typed.
+    private var collapsing = false
+    private var searchOpen = false
+    private var reopenSearch = false
+
+    // Back, or Up, from a result opened from the search: back to the results, the query in the field
+    // (upstream Kinetica 4.0).
+    private val backToResults = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = returnToResults()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        savedInstanceState?.let {
+            memory = SearchMemory(
+                it.getString(STATE_QUERY).orEmpty(),
+                it.getInt(STATE_SEARCH_DEPTH, SearchMemory.NONE),
+                it.getInt(STATE_RESULT_DEPTH, SearchMemory.NONE),
+            )
+            reopenSearch = it.getBoolean(STATE_SEARCH_OPEN)
+        }
         if (savedInstanceState == null) {
             supportFragmentManager
                 .beginTransaction()
@@ -55,11 +76,22 @@ class SettingsActivity :
             }
         }
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        onBackPressedDispatcher.addCallback(this, backToResults)
         // Search belongs to the top level, so the item has to come and go with the stack.
         supportFragmentManager.addOnBackStackChangedListener {
             closeSearch()
             invalidateOptionsMenu()
+            syncBack()
         }
+        syncBack()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_QUERY, memory.query)
+        outState.putInt(STATE_SEARCH_DEPTH, memory.searchDepth)
+        outState.putInt(STATE_RESULT_DEPTH, memory.resultDepth)
+        outState.putBoolean(STATE_SEARCH_OPEN, searchOpen)
     }
 
     override fun onPreferenceStartScreen(
@@ -71,6 +103,11 @@ class SettingsActivity :
     }
 
     override fun onSupportNavigateUp(): Boolean {
+        // Up from a result is Back: to the results.
+        if (backToResults.isEnabled) {
+            returnToResults()
+            return true
+        }
         // Up leaves a subscreen before it leaves the activity.
         if (supportFragmentManager.backStackEntryCount > 0) {
             supportFragmentManager.popBackStack()
@@ -93,22 +130,54 @@ class SettingsActivity :
                 override fun onQueryTextSubmit(query: String): Boolean = true
 
                 override fun onQueryTextChange(newText: String): Boolean {
-                    showMatches(newText)
+                    memory.typed(newText, collapsing)
+                    if (!collapsing) showMatches(newText)
                     return true
                 }
             },
         )
         item.setOnActionExpandListener(
             object : MenuItem.OnActionExpandListener {
-                override fun onMenuItemActionExpand(item: MenuItem): Boolean = true
+                override fun onMenuItemActionExpand(item: MenuItem): Boolean {
+                    collapsing = false
+                    searchOpen = true
+                    syncBack()
+                    // Filled with the last query once the field is up, its results shown.
+                    view.post { view.setQuery(memory.query, false) }
+                    return true
+                }
 
                 override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
+                    collapsing = true
+                    searchOpen = false
                     hideResults()
+                    syncBack()
                     return true
                 }
             },
         )
+        // Back to the results rebuilt the menu: the search opens again with its query.
+        if (reopenSearch && supportFragmentManager.backStackEntryCount == 0) {
+            reopenSearch = false
+            item.expandActionView()
+        }
         return true
+    }
+
+    private fun syncBack() {
+        backToResults.isEnabled = !searchOpen && memory.backReturns(supportFragmentManager.backStackEntryCount)
+    }
+
+    /** Back to the top level the search runs over, the search open again with its query. */
+    private fun returnToResults() {
+        val target = memory.returnDepth(supportFragmentManager.backStackEntryCount)
+        memory.settle()
+        reopenSearch = true
+        while (supportFragmentManager.backStackEntryCount > target) {
+            if (!supportFragmentManager.popBackStackImmediate()) break
+        }
+        syncBack()
+        invalidateOptionsMenu()
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
@@ -200,8 +269,12 @@ class SettingsActivity :
      * position (see [PersonalWordRows.checkedPositions]).
      */
     private fun openResult(entry: SettingsIndex.Entry) {
+        val searchAt = supportFragmentManager.backStackEntryCount
         closeSearch()
         revealSetting(entry.screenKey, entry.key)
+        supportFragmentManager.executePendingTransactions()
+        memory.opened(searchAt, supportFragmentManager.backStackEntryCount)
+        syncBack()
     }
 
     /** Opens [screenKey] (null: the top level) and flashes its row [key]; a search hit or a tip. */
@@ -291,6 +364,12 @@ class SettingsActivity :
     internal companion object {
         const val ROW_TITLE = "title"
         const val ROW_SCREEN = "screen"
+
+        // The search memory across a rotation.
+        const val STATE_QUERY = "search_query"
+        const val STATE_SEARCH_DEPTH = "search_depth"
+        const val STATE_RESULT_DEPTH = "search_result_depth"
+        const val STATE_SEARCH_OPEN = "search_open"
 
         /** The screen key a chord-screen result navigates to. */
         const val CHORD_SCREEN = "pref_chords"

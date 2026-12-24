@@ -960,4 +960,10 @@
     <string name="pref_motion_meter_title">Rhythm meter</string>
     <string name="pref_motion_meter_summary">A band on the spacebar pulses with each word and falls back between them</string>
     <string name="pref_motion_note">Off while the phone\'s animations are off (Developer options, Animator duration scale)</string>
+    <string name="pref_retype_chain_title">Retype again deletes the word before</string>
+    <string name="pref_retype_chain_summary">Each retype right after another deletes one more word back, as the backspace slide steps</string>
+    <string name="dict_words_add_hint">Word to add, with its capitals</string>
+    <string name="dict_words_add">Add</string>
+    <string name="dict_words_add_not_a_word">Letters only, an apostrophe inside, up to 40 letters</string>
+    <string name="dict_words_added">Added %1$s, count %2$d</string>
 </resources>

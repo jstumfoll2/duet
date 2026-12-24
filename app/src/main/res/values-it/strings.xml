@@ -876,4 +876,10 @@
     <string name="pref_motion_meter_title">Misuratore di ritmo</string>
     <string name="pref_motion_meter_summary">Una banda sulla barra spaziatrice pulsa a ogni parola e ricade tra una e l\'altra</string>
     <string name="pref_motion_note">Spenti quando le animazioni del telefono sono spente (Opzioni sviluppatore, Scala durata animatore)</string>
+    <string name="pref_retype_chain_title">Riscrivi di nuovo cancella la parola prima</string>
+    <string name="pref_retype_chain_summary">Ogni Riscrivi subito dopo un altro cancella una parola in più all\'indietro, come i passi del trascinamento di cancella</string>
+    <string name="dict_words_add_hint">Parola da aggiungere, con le maiuscole</string>
+    <string name="dict_words_add">Aggiungi</string>
+    <string name="dict_words_add_not_a_word">Solo lettere, un apostrofo all\'interno, fino a 40 lettere</string>
+    <string name="dict_words_added">Aggiunta %1$s, conteggio %2$d</string>
 </resources>

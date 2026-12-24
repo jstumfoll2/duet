@@ -337,6 +337,9 @@ object Prefs {
 
     const val RETYPE_AVOIDS_REJECTED = "pref_retype_avoids_rejected"
 
+    /** Retype again right after a retype deletes the word before, word after word (upstream 4.0). */
+    const val RETYPE_CHAIN = "pref_retype_chain"
+
     /**
      * Count where each word is typed (chat, email, search, code or other, from the field's own
      * type) and cut a word's personal boost in the kinds of field it is not used in
@@ -987,6 +990,7 @@ object Prefs {
      * this wait; the `chord missed` trace lines measure it.
      */
     const val DEFAULT_SPACE_CHORD_ARM_MS = 50
+    const val DEFAULT_RETYPE_CHAIN = false
     const val DEFAULT_RETYPE_AVOIDS_REJECTED = true
     const val DEFAULT_RETYPE_PENALTIES = true
     const val DEFAULT_USAGE_STATS = false

@@ -184,7 +184,7 @@ class DictionaryLoad(private val context: Context) {
     /** Imported (AOSP-merged) wordlist overrides the bundled asset. */
     private fun openWordlist(lang: String): InputStream {
         val override = DictionaryStore.wordlistOverride(context, lang)
-        return if (override.exists()) override.inputStream() else context.assets.open("dictionaries/${lang}_wordlist.txt")
+        return if (DictionaryStore.opensOverride(context, lang)) override.inputStream() else context.assets.open("dictionaries/${lang}_wordlist.txt")
     }
 
     private fun bigrams(lang: String, trie: Trie): BigramTable =

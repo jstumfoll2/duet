@@ -525,6 +525,12 @@
                     android:summary="@string/pref_retype_avoids_summary"
                     android:defaultValue="true" />
                 <SwitchPreferenceCompat
+                    android:key="pref_retype_chain"
+                    android:title="@string/pref_retype_chain_title"
+                    app:singleLineTitle="false"
+                    android:summary="@string/pref_retype_chain_summary"
+                    android:defaultValue="false" />
+                <SwitchPreferenceCompat
                     android:key="pref_field_learning"
                     android:title="@string/pref_field_learning_title"
                     app:singleLineTitle="false"

@@ -537,6 +537,10 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
     // and a retype aimed at a space must still reach the word it had.
     private var retypeRejected: String? = null
 
+    // What the editor held before the cursor after the last retype that deleted, so the next
+    // can go on to the word before it (retypeChains). Null after a retype that deleted nothing.
+    private var retypeTail: String? = null
+
     // Where the last swiped word starts in the editor, while one backspace tap may still take
     // the whole of it (Prefs.BACKSPACE_WHOLE_WORD); -1 when disarmed. A start, not an end, so
     // a correction pick that rewrites the word keeps the arm. Spent by the next backspace press
@@ -748,7 +752,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                         secondaryCounts.isNotEmpty() || secondaryPairs.isNotEmpty() ||
                         extraCounts.isNotEmpty() || extraPairs.isNotEmpty()
                 },
-                dictOverride = { DictionaryStore.wordlistOverride(this, config.language).exists() },
+                dictOverride = { DictionaryStore.opensOverride(this, config.language) },
                 suppressed = { editorState.teachesNothing },
             ),
         )
@@ -4585,8 +4589,9 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             val before = ich.textBeforeCursor(committed.length + COMMIT_TAIL_CHARS) ?: ""
             commitSpan(before, committed, COMMIT_TAIL_CHARS)
         }
-        val span = retypeSpan(tentativeLength, committedSpan, run)
-        val src = retypeSource(tentativeLength, committedSpan)
+        val wordBefore = retypeWordBefore(midWord)
+        val span = retypeSpan(tentativeLength, committedSpan, run, wordBefore)
+        val src = retypeSource(tentativeLength, committedSpan, wordBefore)
         DecodeTrace.log {
             "  retype span=$span src=$src" + (if (midWord) " midword" else "")
         }
@@ -4608,9 +4613,13 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             null
         }
         if (span <= 0) {
+            retypeTail = null
             abandonWord()
             return
         }
+        // From the text before the delete, not a read after it: a WebView editor may apply the
+        // delete late, and the chain would read the word still there.
+        retypeTail = ich.textBeforeCursor(KEPT_BAR_TAIL_CHARS + span)?.let { retypeTailAfter(it, span, KEPT_BAR_TAIL_CHARS) }
         ich.deleteBeforeCursor(span)
         expectAfter(span, 0)
         if (src == "commit") recentWords.dropNewest()
@@ -4622,6 +4631,18 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         if (src == "commit" && offer.isNotEmpty() && !editorState.privateMode) {
             showRetypeOffer(offer, offerLanguages)
         }
+    }
+
+    /**
+     * The span of the word before the cursor when this retype goes on from the last one, else -1.
+     * Its own switch, off: a retype with nothing in hand otherwise deletes nothing. One word with
+     * the spaces after it, as a word-unit backspace step takes it.
+     */
+    private fun retypeWordBefore(midWord: Boolean): Int {
+        if (!config.retypeChain || midWord || tentativeLength > 0) return -1
+        val before = ich.textBeforeCursor(KEPT_BAR_TAIL_CHARS) ?: return -1
+        if (!retypeChains(before, retypeTail)) return -1
+        return DeleteSpan.words(before, 1).takeIf { it > 0 } ?: -1
     }
 
     /**

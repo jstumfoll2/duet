@@ -74,6 +74,7 @@ object SettingsSynonyms {
         Prefs.KEY_BORDERS to listOf("border", "outline", "edge", "line", "keys"),
         Prefs.KEY_BORDER_WIDTH to listOf("border", "outline", "width", "thickness"),
         Prefs.ZEN_MODE to listOf("minimal", "clean", "hide", "distraction", "plain"),
+        Prefs.RETYPE_CHAIN to listOf("retype", "again", "previous", "delete", "word"),
         Prefs.MOTION_SPRING to listOf("bounce", "pop", "press", "spring", "animation", "motion"),
         Prefs.MOTION_PILL to listOf("preview", "magnify", "bubble", "popup", "letter", "motion"),
         Prefs.MOTION_METER to listOf("rhythm", "meter", "vu", "cadence", "level", "pulse", "motion"),

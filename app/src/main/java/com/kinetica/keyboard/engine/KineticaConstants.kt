@@ -75,6 +75,10 @@ object KineticaConstants {
     // from taps and from pieces of up to 12 letters; at 24 none past 24 did. The trie's field holds
     // 63. The asset generator and DictionaryMerger keep their own 20.
     const val MAX_WORD_LEN = 40
+    // The most words an on-device import adds to a bundled list, the strongest kept (upstream 4.0).
+    // A load's peak runs 3-5x what it keeps: a German list of 120 000 rows beside bundled it and en
+    // reloads in 84.5 MB (upstream HeapProbe), a third of a 256 MB heap; 400 000 rows need 283 MB.
+    const val IMPORT_MAX_ADDED_ROWS = 70_000
     // Candidate budget per Search pass, counting words that reach the heap. It feeds the
     // root-fairness slicing in WordPredictor.descend: the nearest-start subtree gets half and the
     // other admissible starts share the rest, so a deep word behind a frequent sibling (`cuñado`
