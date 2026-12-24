@@ -60,15 +60,22 @@ class SwipeTicksTest {
     @Test
     fun theRowsMatchTheCode() {
         val xml = PrefsXml.read()
-        val sw = PrefsXml.openTag(xml, Prefs.SWIPE_TICKS)
+        val sw = openTag(xml, Prefs.SWIPE_TICKS)
         assertTrue(sw, sw.contains("android:defaultValue=\"${Prefs.DEFAULT_SWIPE_TICKS}\""))
         assertFalse("its own switch", sw.contains("android:dependency"))
-        val strength = PrefsXml.openTag(xml, Prefs.SWIPE_TICK_STRENGTH)
+        val strength = openTag(xml, Prefs.SWIPE_TICK_STRENGTH)
         assertTrue(strength, strength.contains("android:defaultValue=\"${SwipeTicks.DEFAULT_STRENGTH}\"") &&
             strength.contains("android:max=\"${SwipeTicks.STRENGTH_MAX}\"") && strength.contains("app:min=\"${SwipeTicks.STRENGTH_MIN}\""))
-        val gap = PrefsXml.openTag(xml, Prefs.SWIPE_TICK_GAP_MS)
+        val gap = openTag(xml, Prefs.SWIPE_TICK_GAP_MS)
         assertTrue(gap, gap.contains("android:defaultValue=\"${SwipeTicks.DEFAULT_GAP_MS}\"") &&
             gap.contains("android:max=\"${SwipeTicks.GAP_MAX_MS}\"") && gap.contains("app:min=\"${SwipeTicks.GAP_MIN_MS}\""))
         for (tag in listOf(strength, gap)) assertTrue(tag, tag.contains("android:dependency=\"${Prefs.SWIPE_TICKS}\""))
+    }
+
+    /** The opening tag that carries [key], from its '<' to its '>'. */
+    private fun openTag(xml: String, key: String): String {
+        val at = xml.indexOf("android:key="$key"")
+        assertTrue("$key is in keyboard_prefs.xml", at >= 0)
+        return xml.substring(xml.lastIndexOf('<', at), xml.indexOf('>', at) + 1)
     }
 }
