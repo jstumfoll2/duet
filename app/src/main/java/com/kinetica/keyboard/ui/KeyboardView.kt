@@ -941,6 +941,18 @@ class KeyboardView @JvmOverloads constructor(
     private fun claimEdgeGestures(w: Int, h: Int) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         systemGestureExclusionRects = listOf(Rect(0, 0, w, h))
+        // What the system reserves for its own swipes at each edge, for a batch to compare with
+        // where strokes start and where whole gestures were taken back (touch cancel-all).
+        post { DecodeTrace.log { gestureInsetsLine(w, h) } }
+    }
+
+    private fun gestureInsetsLine(w: Int, h: Int): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "  touch insets n/a"
+        val insets = rootWindowInsets ?: return "  touch insets none w=$w h=$h"
+        val g = insets.systemGestureInsets
+        val m = insets.mandatorySystemGestureInsets
+        return "  touch insets w=$w h=$h gesture=${g.left},${g.top},${g.right},${g.bottom} " +
+            "mandatory=${m.left},${m.top},${m.right},${m.bottom} kwPx=${letterWidthPx.toInt()}"
     }
 
     override fun onAttachedToWindow() {
@@ -1479,9 +1491,26 @@ class KeyboardView @JvmOverloads constructor(
                     }
                 }
             }
-            MotionEvent.ACTION_CANCEL -> cancelActivePointers()
+            MotionEvent.ACTION_CANCEL -> {
+                // The system took the whole gesture back (a back swipe from the screen edge, a
+                // palm, a window on top): every thumb's stroke is dropped. Logged with where each
+                // pointer was, so a batch can tell this from touches the phone never delivered.
+                DecodeTrace.log { cancelLine(ev) }
+                cancelActivePointers()
+            }
         }
         return true
+    }
+
+    private fun cancelLine(ev: MotionEvent): String {
+        val sb = StringBuilder("  touch cancel-all pointers=").append(ev.pointerCount)
+        for (i in 0 until ev.pointerCount) {
+            val pid = ev.getPointerId(i)
+            val route = if (pid in 0 until MAX_POINTERS) routeByPointer[pid] else -1
+            sb.append(' ').append(pid).append('@').append(tracePos(ev.getX(i), ev.getY(i)))
+                .append(" route=").append(route)
+        }
+        return sb.toString()
     }
 
     private fun handleDown(pid: Int, touchX: Float, touchY: Float, t: Long) {
@@ -1503,7 +1532,12 @@ class KeyboardView @JvmOverloads constructor(
                 // Upstream 3.0 snaps a touch in the split gap or a row's open end to the nearest
                 // letter; Duet drops it. Logged so a batch can count how often that happens (#114).
                 val near = engine?.letterNear(x, y) ?: -1
-                if (near != -1) DecodeTrace.log { "  touch nokey near=${keyOfCode.getOrNull(near)?.let { l.keys.getOrNull(it)?.output }}" }
+                if (near != -1) {
+                    DecodeTrace.log {
+                        "  touch nokey near=${keyOfCode.getOrNull(near)?.let { l.keys.getOrNull(it)?.output }} " +
+                            "at=${tracePos(touchX, touchY)}"
+                    }
+                }
             }
         }
         downKeyByPointer[pid] = keyIdx
@@ -1598,6 +1632,12 @@ class KeyboardView @JvmOverloads constructor(
                 ROUTE_REPEAT
             }
             else -> ROUTE_SPECIAL
+        }
+        // Every landing, with where it was and what took it: a touch the phone delivered shows
+        // here even when it types nothing, so "my thumb did not register" can be told apart from
+        // a touch the system never passed on (no line at all).
+        DecodeTrace.log {
+            "  touch down pid=$pid at=${tracePos(touchX, touchY)} key=${key?.output ?: "-"} route=${routeByPointer[pid]}"
         }
         if (shiftSwapsSlides && key?.type == KeyType.SHIFT && routeByPointer[pid] == ROUTE_SPECIAL && shiftPointer == -1) {
             shiftPointer = pid
@@ -2624,6 +2664,11 @@ class KeyboardView @JvmOverloads constructor(
     }
 
     private fun Float.fmtKw(): String = "%.2f".format(this)
+
+    /** A view point for the decode trace: key widths on a letter page, pixels elsewhere. */
+    private fun tracePos(x: Float, y: Float): String =
+        if (letterWidthPx > 0f) "${(x / letterWidthPx).fmtKw()},${(y / letterWidthPx).fmtKw()}kw"
+        else "${x.toInt()},${y.toInt()}px"
 
     /** Both slides step the other way while the shift slot is held. */
     private fun applySlideFlip() {

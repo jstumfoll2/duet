@@ -192,7 +192,7 @@ object ReplayCli {
                 personal?.retype?.let { com.kinetica.keyboard.engine.RetypePenalties.enabled = true }
                 if (a.isEmpty()) usage()
                 // --state: the phone's touch and aim models at export time (#97).
-                val state = if (stateOn) lastState(a.map { File(it) }) else null
+                val state = if (stateOn) lastState(a.filter { File(it).isFile }.map { File(it) }) else null
                 if (stateOn) {
                     if (state == null) System.err.println("--state: no state line in these files; models start empty")
                     else System.err.println("--state: touch ${if (state.touch != null) "loaded" else "absent"}, aim ${if (state.aim != null) "loaded" else "absent"}")
