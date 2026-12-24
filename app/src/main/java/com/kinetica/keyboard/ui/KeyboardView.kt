@@ -558,6 +558,9 @@ class KeyboardView @JvmOverloads constructor(
     // The shift held while shiftSwapsSlides is on, or -1.
     private var shiftPointer = -1
 
+    // A touch on shift that may turn out to be a word started low (ShiftSwipe).
+    private val shiftSwipe = ShiftSwipe()
+
     private val bgPaint = Paint()
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val specialKeyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1599,6 +1602,9 @@ class KeyboardView @JvmOverloads constructor(
             }
             else -> ROUTE_SPECIAL
         }
+        if (key?.type == KeyType.SHIFT && routeByPointer[pid] == ROUTE_SPECIAL && engineActive) {
+            shiftSwipe.begin(pid, x, y, t)
+        }
         if (shiftSwapsSlides && key?.type == KeyType.SHIFT && routeByPointer[pid] == ROUTE_SPECIAL && shiftPointer == -1) {
             shiftPointer = pid
             applySlideFlip()
@@ -1664,6 +1670,53 @@ class KeyboardView @JvmOverloads constructor(
             if (!zenMode && trailsEnabled) {
                 trailRenderer.startStream(it)
                 trailLeadIn.begin(pid, x, y, t)
+            }
+        }
+    }
+
+    /**
+     * A touch that began on shift and went on across the letters is a word started low, not a
+     * case flick ([ShiftSwipe]): it becomes a stroke from the first letter it reached, with the
+     * samples since replayed, so the word is typed and the word before it keeps its case.
+     */
+    private fun maybeHandOverShift(pid: Int, x: Float, y: Float, t: Long) {
+        if (!shiftSwipe.isTracking(pid) || routeByPointer[pid] != ROUTE_SPECIAL || !engineActive) return
+        val l = layout ?: return
+        val idx = keyIndexAt(x, y)
+        val onLetter = idx in l.keys.indices && l.keys[idx].isLetter
+        if (!shiftSwipe.onMove(pid, x, y, t, idx, onLetter, letterWidthPx)) return
+        val stroke = shiftSwipe.stroke()
+        val first = stroke.firstOrNull() ?: return
+        val e = engine ?: return
+        if (!e.onPointerDown(pid, first.first, first.second, first.third)) return
+        for (i in 1 until stroke.size) e.onPointerMove(pid, stroke[i].first, stroke[i].second, stroke[i].third)
+        shiftSwipe.end(pid)
+        if (pid == pendingHoldPid) cancelHold()
+        if (pid == popupPointer) dismissPopup()
+        if (pid == shiftPointer) {
+            shiftPointer = -1
+            applySlideFlip()
+        }
+        val startKey = keyIndexAt(first.first, first.second).takeIf { it != -1 } ?: idx
+        pressedKeys.remove(downKeyByPointer[pid])
+        pressedKeys.add(idx)
+        invalidate()
+        DecodeTrace.log {
+            "  touch handover from=shift to=${l.keys[idx].output} start=${l.keys.getOrNull(startKey)?.output} samples=${stroke.size}"
+        }
+        routeByPointer[pid] = ROUTE_ENGINE
+        handoverFrom[pid] = -1
+        downKeyByPointer[pid] = startKey
+        downXByPointer[pid] = first.first
+        downYByPointer[pid] = first.second
+        peakDxByPointer[pid] = 0f
+        peakDyByPointer[pid] = 0f
+        downTimeByPointer[pid] = first.third
+        markOverlap(pid)
+        e.streamIdOf(pid)?.let {
+            if (!zenMode && trailsEnabled) {
+                trailRenderer.startStream(it)
+                trailLeadIn.begin(pid, first.first, first.second, first.third)
             }
         }
     }
@@ -2213,6 +2266,7 @@ class KeyboardView @JvmOverloads constructor(
             }
             if (liftMenu.onMove(pid, x, y, holdSlopPx)) DecodeTrace.log { "  touch hold disarmed, slid off" }
             maybeHandOverDigit(pid, x, y, ev.eventTime)
+            maybeHandOverShift(pid, x, y, ev.eventTime)
             maybeHandOverSpace(pid, x, y, ev.eventTime)
             when (routeByPointer[pid]) {
                 ROUTE_ENGINE -> if (e != null) {
@@ -2287,7 +2341,10 @@ class KeyboardView @JvmOverloads constructor(
             // longer knows where this pointer has been.
             EdgeSwipeDetector.detect(
                 it, dx, dy, peakDxByPointer[pid], peakDyByPointer[pid], density,
-                edgeSwipeBindings, engine?.contactCount(pid) ?: 1,
+                edgeSwipeBindings,
+                // Shift is no letter, so the engine never counted its contacts: the letters
+                // a touch on it crossed stand in (ShiftSwipe).
+                if (shiftSwipe.isTracking(pid)) 1 + shiftSwipe.lettersCrossed else engine?.contactCount(pid) ?: 1,
             )
         }
         // An armed hold's lift opens its menu instead of typing; the route is then spent, so the
@@ -2426,6 +2483,7 @@ class KeyboardView @JvmOverloads constructor(
             shiftPointer = -1
             applySlideFlip()
         }
+        shiftSwipe.end(pid)
         routeByPointer[pid] = ROUTE_NONE
         chordTriggerByPointer[pid] = null
         downKeyByPointer[pid] = -1
@@ -2556,6 +2614,7 @@ class KeyboardView @JvmOverloads constructor(
             shiftPointer = -1
             applySlideFlip()
         }
+        shiftSwipe.end(pid)
         routeByPointer[pid] = ROUTE_NONE
         chordTriggerByPointer[pid] = null
         downKeyByPointer[pid] = -1
@@ -2594,6 +2653,7 @@ class KeyboardView @JvmOverloads constructor(
         backspacePointer = -1
         shiftPointer = -1
         applySlideFlip()
+        shiftSwipe.reset()
         java.util.Arrays.fill(routeByPointer, ROUTE_NONE)
         java.util.Arrays.fill(chordTriggerByPointer, null)
         java.util.Arrays.fill(downKeyByPointer, -1)
