@@ -436,6 +436,9 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
     // The last grammar auto-fix ([autoFixGrammar]). Cleared when an autocorrect's undo would be.
     private var autoFixUndo: AutoFixUndo? = null
 
+    // The last commit's re-case by a shift swipe, which one backspace right after puts back.
+    private var recaseUndo: AutoFixUndo? = null
+
     // The last decoded commit's readings ([CommitRevision]); null after a word the user chose.
     private var revisable by revision::revisable
     private val reviseGeneration: Int get() = revision.generation
@@ -1491,6 +1494,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         commitHistory.clear()
         autocorrectUndo = null
         autoFixUndo = null
+        recaseUndo = null
         // A field can open with text already selected, so seed from the editor. Either offset
         // is -1 when the editor did not report one, which means no selection.
         val s = attribute?.initialSelStart ?: -1
@@ -1640,6 +1644,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         if (verdict == SelectionLedger.Verdict.USER) {
             autocorrectUndo = null
             autoFixUndo = null
+            recaseUndo = null
             wholeWordArmStart = -1
             lineEdges.onUserMove(SystemClock.uptimeMillis())
         }
@@ -1746,6 +1751,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         shift.onOtherKey()
         autocorrectUndo = null
         autoFixUndo = null
+        recaseUndo = null
         cancelAutospace()
         clearCorrection()
         // A tapped letter under the one-shot Ctrl is a key combination, not a letter; a swipe
@@ -2917,6 +2923,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         val keeps = keepsTypedLetters(
             editedByHand = reloadedWord != null && reloadedByHand,
             rejected = lastLiteral.lowercase() in rejectedCorrections,
+            literal = lastLiteral,
         )
         return spaceCommitWord(
             tentative = tentative,
@@ -4140,6 +4147,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         clearCorrection()
         autocorrectUndo = null
         autoFixUndo = null
+        recaseUndo = null
         wholeWordArmStart = -1
         revisable = null
         updateAutoShift()
@@ -5158,6 +5166,8 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                 ich.replaceBeforeCursor(span, recased + tail)
                 expectAfter(span, recased.length + tail.length, rewritesWord = true)
                 lastCommit.onReplaced(recased)
+                // Set after the edit, whose own selection report must not clear it.
+                recaseUndo = AutoFixUndo(before.subSequence(before.length - span, before.length).toString(), recased.toString() + tail, cursorExpected(), null)
             }
             else -> {
                 val run = trailingLetterRun(
@@ -5168,6 +5178,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                 if (recased == run) return
                 ich.replaceBeforeCursor(run.length, recased)
                 expectAfter(run.length, recased.length, rewritesWord = true)
+                recaseUndo = AutoFixUndo(run.toString(), recased.toString(), cursorExpected(), null)
             }
         }
         updateAutoShift()
@@ -5347,6 +5358,21 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         val armedStart = wholeWordArmStart
         wholeWordArmStart = -1
         cancelAutospace()
+        if (undoRecase()) return
+        // In a one-line field (a name, a form entry), a backspace right after the space behind a
+        // finished word takes that space and nothing else: no split, no undo, no other reading.
+        val spaceOnly = backspaceTakesOnlySpace(
+            multiline = editorState.multiline,
+            tentativeLength = tentativeLength,
+            selected = selectionLength(),
+            before = ich.textBeforeCursor(2),
+        )
+        if (spaceOnly) {
+            autoFixUndo = null
+            autocorrectUndo = null
+            joinedCommit = null
+            DecodeTrace.log { "  backspace space only (one-line field)" }
+        }
         if (undoAutoFix()) return
         if (undoAutocorrect()) return
         // Before the gesture undo, and whatever its setting: a guess goes whole, not by its last stroke.
@@ -5360,7 +5386,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             return
         }
         if (splitJoinedCommit()) return
-        if (tap && config.backspaceWholeWord && deleteSwipedWord(armedStart)) return
+        if (tap && !spaceOnly && config.backspaceWholeWord && deleteSwipedWord(armedStart)) return
         val eating = lastCommit.retypeWord ?: backspaceTarget
         // Whether this delete is aimed at the keyboard's own space, decided before the
         // deletion because afterwards the evidence is gone. Deleting the space itself makes
@@ -5820,6 +5846,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             val keeps = keepsTypedLetters(
                 editedByHand = reloadedWord != null && reloadedByHand,
                 rejected = lastLiteral.lowercase() in rejectedCorrections,
+                literal = lastLiteral,
             )
             val target = if (threshold != null && !keeps) {
                 p.tapAutocorrect(lastLiteral, lastTentative, threshold, lastCandidates)
@@ -5862,7 +5889,11 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             } else if (keeps && threshold != null) {
                 DecodeTrace.log {
                     "  autocorrect kept typed=$lastLiteral " +
-                        if (reloadedWord != null && reloadedByHand) "src=edit" else "src=undone"
+                        when {
+                            reloadedWord != null && reloadedByHand -> "src=edit"
+                            peckedLetter(lastLiteral) -> "src=letter"
+                            else -> "src=undone"
+                        }
                 }
             }
             if (target != null || slip != null) {
@@ -6561,6 +6592,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
      */
     private fun autoFixGrammar(word: String) {
         autoFixUndo = null
+        recaseUndo = null
         if (!config.grammarAutoFix || autocorrectThreshold == null || !editorState.offersCorrections) return
         if (editorState.addressField || word.isEmpty() || lastCommitDeliberate || grammarFix != null) return
         if (config.language != "en" || languageOf(word) != "en" || selectionLength() != 0) return
@@ -6612,12 +6644,33 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
     }
 
     /**
+     * Puts back the case the last commit had before a shift swipe re-cased it, when the backspace
+     * comes right after: a word swiped from shift once did this by mistake, and the backspace
+     * that follows must not then eat the word's letters (2026-12-24 batch).
+     */
+    private fun undoRecase(): Boolean {
+        val undo = recaseUndo ?: return false
+        recaseUndo = null
+        if (selectionLength() != 0 || tentativeLength > 0) return false
+        if (cursorExpected() != undo.end) return false
+        val before = ich.textBeforeCursor(undo.fixed.length)?.toString() ?: return false
+        if (before != undo.fixed) return false
+        ich.replaceBeforeCursor(undo.fixed.length, undo.shown)
+        expectAfter(undo.fixed.length, undo.shown.length, rewritesWord = true)
+        if (lastCommit.retypeWord != null) lastCommit.onReplaced(undo.shown.trimEnd { !it.isLetterOrDigit() && it != '\'' })
+        DecodeTrace.log { "  recase undo back=${undo.shown.trim()}" }
+        updateAutoShift()
+        return true
+    }
+
+    /**
      * Puts back what the last grammar auto-fix replaced, when the backspace comes right after it:
      * the fixed text and at most the space after it. The fix is not made again.
      */
     private fun undoAutoFix(): Boolean {
         val undo = autoFixUndo ?: return false
         autoFixUndo = null
+        recaseUndo = null
         if (selectionLength() != 0) return false
         val after = cursorExpected() - undo.end
         val before = ich.textBeforeCursor(undo.fixed.length + 1) ?: return false
