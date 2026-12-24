@@ -95,14 +95,15 @@ class NextWordBarTest {
     @Test
     fun aPassIsLearnedOnlyWherePairsAre() {
         // The same guards and the same moment as learnPair: one commit judges the bar's offer once.
-        val learner = source("ime/Learner.kt").substringAfter("fun notePass(").substringBefore("\n    }\n")
-        assertTrue(learner.contains("!config().learnPhrases || editorState().teachesNothing"))
-        val commit = source("ime/CommitPath.kt").substringAfter("private fun learnOne(").substringBefore("return CommitLesson(")
-        assertTrue(commit.indexOf("learner.learnPair(") < commit.indexOf("learner.notePass(phrase, word, ime.barContents.takeOffer())"))
-        // Both read the context only where the text joins the two words.
-        assertTrue(commit.contains("val joined = prev == null || pairJoins(textBefore, prev)"))
-        assertTrue(commit.contains("ime.learner.learnPair(phrase, word, filed)"))
-        assertTrue(source("ime/BarContents.kt").contains("fun takeOffer(): NextOffer? = nextOffer.also { nextOffer = null }"))
+        val ime = source("ime/KineticaIME.kt")
+        val note = ime.substringAfter("private fun notePass(").substringBefore("\n    }\n")
+        assertTrue(note.contains("!config.learnPhrases || editorState.teachesNothing"))
+        val commit = ime.substringAfter("val joined = prevWord == null || pairJoins(textBefore, prevWord)")
+        assertTrue("pairs only where the text joins the words", commit.length < ime.length)
+        val learn = commit.indexOf("learnPair(phrase, word, filed)")
+        val pass = commit.indexOf("notePass(phrase, word)")
+        assertTrue("the pair is learned, then the pass", learn in 0 until pass)
+        assertTrue(ime.contains("val offer = nextOffer.also { nextOffer = null }"))
     }
 
     private fun source(rel: String): String {
