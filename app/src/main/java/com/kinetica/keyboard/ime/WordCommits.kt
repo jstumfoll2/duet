@@ -257,8 +257,17 @@ internal fun demoteRejected(
  *   it `tino`, is the user spelling the word; correcting it again undid the edit, three times
  *   in a row in one capture.
  * - [rejected]: the user already took back an autocorrect of these exact letters.
+ * - [literal]: a lone pecked letter (`a`, `s`, `d`) stays as tapped ([peckedLetter]). Jason
+ *   (2026-12-24): the keyboard changed these more than it should; a letter tapped alone is meant.
  */
-internal fun keepsTypedLetters(editedByHand: Boolean, rejected: Boolean): Boolean = editedByHand || rejected
+internal fun keepsTypedLetters(editedByHand: Boolean, rejected: Boolean, literal: String = ""): Boolean =
+    editedByHand || rejected || peckedLetter(literal)
+
+/**
+ * A word that is one tapped letter. Autocorrect and the slip fixes leave it as typed; English's
+ * lone `i` still takes its capital, which is case, not a correction.
+ */
+internal fun peckedLetter(literal: String): Boolean = literal.length == 1 && literal[0].isLetter()
 
 /**
  * Whether a backspace has taken the last commit apart, so the +1 it earned goes back: [left]
@@ -592,4 +601,20 @@ internal fun correctionOptions(
     }
     typed?.let { moveTypedSecond(options, it) }
     return CorrectionOptions(options, typed)
+}
+
+/**
+ * Whether a backspace in a one-line field takes only the space before the cursor. A form entry
+ * (a name, a city) gets an automatic space after its word that the user then removes; there the
+ * backspace's smarter readings (split a joined word, undo an autocorrect, retype a swipe) turned
+ * the finished word into another one (2026-12-24). In a message box they stay: a space removed
+ * there is as often the start of fixing the word.
+ *
+ * [before] is the two characters before the cursor: a letter, digit or apostrophe, then one
+ * space. Nothing in hand and nothing selected.
+ */
+internal fun backspaceTakesOnlySpace(multiline: Boolean, tentativeLength: Int, selected: Int, before: CharSequence?): Boolean {
+    if (multiline || tentativeLength > 0 || selected != 0 || before == null || before.length < 2) return false
+    val word = before[before.length - 2]
+    return before[before.length - 1] == ' ' && (word.isLetterOrDigit() || word == '\'' || word == '\u2019')
 }

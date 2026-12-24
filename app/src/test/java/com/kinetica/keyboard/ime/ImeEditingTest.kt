@@ -136,4 +136,21 @@ class ImeEditingTest {
         assertEquals("hello wo", h.edit.text.toString())
         assertTrue(h.container.suggestionBar.wordPending)
     }
+
+    @Test
+    fun oneBackspaceTakesBackAShiftSwipesRecase() {
+        // A word swiped from shift once re-cased the word before it; the backspace that
+        // followed must put the case back, not eat a letter (2026-12-24).
+        val h = start("hello world")
+        h.kv.listener!!.onEdgeSwipe("action:case_upper")
+        idle()
+        assertEquals("hello WORLD", h.edit.text.toString())
+        h.kv.listener!!.onKeyTap(key(KeyType.BACKSPACE))
+        idle()
+        assertEquals("hello world", h.edit.text.toString())
+        // The next one deletes as ever.
+        h.kv.listener!!.onKeyTap(key(KeyType.BACKSPACE))
+        idle()
+        assertEquals("hello worl", h.edit.text.toString())
+    }
 }
