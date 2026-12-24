@@ -59,9 +59,6 @@ class BackspaceController(
     /** Whether the slide has a unit staged now. */
     val staging: Boolean get() = slide.units > 0
 
-    /** Whether the slide has a unit staged now. */
-    val staging: Boolean get() = slide.units > 0
-
     private var startX = 0f
     private val slide = BackspaceSlide()
     private var everStaged = false
