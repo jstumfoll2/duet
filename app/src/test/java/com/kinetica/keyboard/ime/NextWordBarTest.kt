@@ -2,7 +2,9 @@ package com.kinetica.keyboard.ime
 
 import com.kinetica.keyboard.engine.WordPredictor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Which word the idle bar predicts from, and how two languages' predictions share it. */
