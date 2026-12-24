@@ -867,4 +867,13 @@
     <string name="pref_dictation_keyboard_summary_off">La tastiera scelta non è attiva. Il tasto voce usa la prima tastiera vocale finché non la attivi nelle impostazioni della tastiera.</string>
     <string name="pref_dictation_keyboard_auto">Automatica: la prima tastiera vocale</string>
     <string name="pref_dictation_keyboard_summary_auto">Automatica: una tastiera vocale se ce n\'è una attiva, altrimenti il riconoscimento vocale del telefono. Scegli una tastiera per usare il suo pulsante voce.</string>
+    <string name="pref_group_motion_title">Movimento</string>
+    <string name="pref_group_motion_summary">Tasti a molla, lente sul pollice e misuratore di ritmo</string>
+    <string name="pref_motion_spring_title">Tasti a molla</string>
+    <string name="pref_motion_spring_summary">Un tasto premuto si solleva e si assesta, poi torna giù quando lo lasci</string>
+    <string name="pref_motion_pill_title">Lente sul pollice</string>
+    <string name="pref_motion_pill_summary">Un tasto ingrandito sopra il pollice mostra la lettera sotto, e cambia mentre il gesto si muove</string>
+    <string name="pref_motion_meter_title">Misuratore di ritmo</string>
+    <string name="pref_motion_meter_summary">Una banda sulla barra spaziatrice pulsa a ogni parola e ricade tra una e l\'altra</string>
+    <string name="pref_motion_note">Spenti quando le animazioni del telefono sono spente (Opzioni sviluppatore, Scala durata animatore)</string>
 </resources>

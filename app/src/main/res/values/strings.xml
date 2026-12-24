@@ -951,4 +951,13 @@
     <string name="pref_dictation_keyboard_summary_set">%1$s. The voice key switches to it.</string>
     <string name="pref_dictation_keyboard_summary_off">The keyboard you chose is not turned on. The voice key works automatically until you turn it on in the phone\'s keyboard settings.</string>
     <string name="pref_dictation_keyboard_auto">Automatic</string>
+    <string name="pref_group_motion_title">Motion</string>
+    <string name="pref_group_motion_summary">Key spring, touch pill and rhythm meter</string>
+    <string name="pref_motion_spring_title">Key spring</string>
+    <string name="pref_motion_spring_summary">A pressed key pops up and settles, then sinks back when let go</string>
+    <string name="pref_motion_pill_title">Touch pill</string>
+    <string name="pref_motion_pill_summary">A magnified key over your thumb shows the letter under it, changing as a swipe moves</string>
+    <string name="pref_motion_meter_title">Rhythm meter</string>
+    <string name="pref_motion_meter_summary">A band on the spacebar pulses with each word and falls back between them</string>
+    <string name="pref_motion_note">Off while the phone\'s animations are off (Developer options, Animator duration scale)</string>
 </resources>

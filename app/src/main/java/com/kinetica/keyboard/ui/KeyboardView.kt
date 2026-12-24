@@ -513,6 +513,45 @@ class KeyboardView @JvmOverloads constructor(
     private val trailLeadIn = TrailLeadIn(MAX_POINTERS, TRAIL_LEAD_IN_POINTS, density)
     private val sparkRenderer = SparkRenderer(density).also { trailRenderer.sparks = it }
     private val keyWake = KeyWake()
+
+    /** The phone's animator duration scale, read per field and watched: 0 turns every Motion effect off. */
+    var animatorScale = 1f
+        set(value) {
+            field = value
+            keySprings.timeScale = value
+            touchPills.timeScale = value
+            rhythm.timeScale = value
+        }
+
+    /** The Keyboard look > Motion switches (upstream Kinetica 4.0). */
+    var motion = Motion()
+        set(value) {
+            if (field == value) return
+            field = value
+            keySprings.clear()
+            touchPills.clear()
+            rhythm.clear()
+            invalidate()
+        }
+
+    private fun motionRuns(switchOn: Boolean): Boolean = MotionGate.runs(switchOn, animatorScale, zenMode, trailsEnabled)
+
+    private val keySprings = KeySprings()
+    private val touchPills = TouchPills()
+    private val pillBox = FloatArray(4)
+    private val pillRect = RectF()
+    private val pillEdgePx = PILL_EDGE_DP * density
+    private val pillEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.BLACK
+    }
+    private val rhythm = RhythmMeter()
+    private val meterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val meterRect = RectF()
+    private var meterColor = 0
+
+    // The thumb whose lift came last: the meter beats in its trail colour.
+    private var lastLiftStream = StreamId.LEFT
     private val wakePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val wakeRect = RectF()
     private var animating = false
@@ -520,7 +559,7 @@ class KeyboardView @JvmOverloads constructor(
         override fun doFrame(frameTimeNanos: Long) {
             val now = SystemClock.uptimeMillis()
             val alive = trailRenderer.prune(now) or burstRenderer.prune(now) or sparkRenderer.prune(now) or
-                keyWake.anyLit(now)
+                keyWake.anyLit(now) or keySprings.anyMoving(now) or touchPills.anyMoving(now) or rhythm.alive(now)
             invalidate()
             if (alive) {
                 Choreographer.getInstance().postFrameCallback(this)
@@ -1028,6 +1067,7 @@ class KeyboardView @JvmOverloads constructor(
         measureNumberRowGap(l)
         measureSpaceRowGap(l)
         keyWake.resize(l.keys.size)
+        keySprings.resize(l.keys.size)
         narrowestKeySidePx = 0f
         for (i in l.keys.indices) {
             if (l.keys[i].chromeless) continue
@@ -1284,37 +1324,177 @@ class KeyboardView @JvmOverloads constructor(
         rect.right - keyGapPx, rect.bottom - keyGapPx,
     )
 
+    /**
+     * Key [idx] drawn pressed at [scale] of its size round its centre, its fill at [share] of the
+     * pressed alpha: a released spring key fades back into the static layer as it sinks.
+     */
+    private fun drawPressed(canvas: Canvas, l: KeyboardLayout, idx: Int, scale: Float, share: Float) {
+        if (idx !in l.keys.indices || idx !in keyInsets.indices) return
+        val key = l.keys[idx]
+        if (key.chromeless) return
+        // Insets are immutable between rebuilds; reusing them avoids a
+        // RectF allocation on every animation frame while a key is held.
+        val inset = keyInsets[idx]
+        val saved = if (scale != 1f) canvas.save() else -1
+        if (saved != -1) canvas.scale(scale, scale, inset.centerX(), inset.centerY())
+        val fillAlpha = pressedPaint.alpha
+        val textAlpha = labelPaint.alpha
+        if (share < 1f) {
+            pressedPaint.alpha = (fillAlpha * share).toInt()
+            labelPaint.alpha = (textAlpha * share).toInt()
+        }
+        canvas.drawRoundRect(inset, cornerPx, cornerPx, pressedPaint)
+        if (share >= 1f) drawBorder(canvas, inset)
+        val label = if (key.isLetter && uppercase) key.label.uppercase() else key.label
+        if (label.isNotEmpty() && key.type == KeyType.CHAR) {
+            labelPaint.textSize = if (label.length > 1) inset.height() * 0.32f else inset.height() * 0.45f
+            val baseline = inset.centerY() - (labelPaint.descent() + labelPaint.ascent()) / 2f
+            canvas.drawText(label, inset.centerX(), baseline, labelPaint)
+        }
+        pressedPaint.alpha = fillAlpha
+        labelPaint.alpha = textAlpha
+        if (saved != -1) canvas.restoreToCount(saved)
+    }
+
+    /** A word ended: the rhythm meter takes its beat, in the colour of the thumb that lifted last. */
+    fun meterBeat() {
+        if (!motionRuns(motion.meter)) return
+        meterColor = Hsv.toColor(trailRenderer.hueOf(lastLiftStream), trailRenderer.saturation, trailRenderer.value)
+        rhythm.beat(SystemClock.uptimeMillis())
+        ensureAnimating()
+    }
+
+    /**
+     * The meter's band along the spacebar's top edge, centred, as wide as the level, with a peak mark
+     * either side; in the trail's colour. Not while the spacebar is held.
+     */
+    private fun drawMeter(canvas: Canvas, l: KeyboardLayout?, now: Long) {
+        if (l == null || !motionRuns(motion.meter) || !rhythm.alive(now)) return
+        val idx = l.keys.indexOfFirst { it.type == KeyType.SPACE }
+        if (idx < 0 || idx !in keyInsets.indices || idx in pressedKeys) return
+        val inset = keyInsets[idx]
+        val full = inset.width() * METER_WIDTH_SHARE
+        val cx = inset.centerX()
+        val top = inset.top + METER_GAP_DP * density
+        val bottom = top + METER_HEIGHT_DP * density
+        val radius = METER_HEIGHT_DP * density / 2f
+        meterPaint.color = meterColor
+        meterPaint.alpha = METER_ALPHA
+        val half = full * rhythm.shown(now) / 2f
+        if (half > 0f) {
+            meterRect.set(cx - half, top, cx + half, bottom)
+            canvas.drawRoundRect(meterRect, radius, radius, meterPaint)
+        }
+        val peak = full * rhythm.peak(now) / 2f
+        if (peak > radius) {
+            val w = radius * 2f
+            meterRect.set(cx - peak, top, cx - peak + w, bottom)
+            canvas.drawRoundRect(meterRect, radius, radius, meterPaint)
+            meterRect.set(cx + peak - w, top, cx + peak, bottom)
+            canvas.drawRoundRect(meterRect, radius, radius, meterPaint)
+        }
+    }
+
+    /** [pid]'s pill fades from now; nothing when it has none. */
+    private fun liftPill(pid: Int) {
+        if (!touchPills.up(pid, SystemClock.uptimeMillis())) return
+        invalidate()
+        ensureAnimating()
+    }
+
+    /** The pill follows [pid]; a letter key under it swaps in, any other key leaves the last letter. */
+    private fun pillMove(pid: Int, x: Float, y: Float, t: Long) {
+        if (!motionRuns(motion.pill)) return
+        val l = layout ?: return
+        val idx = keyIndexAt(x, y)
+        val letter = if (idx in l.keys.indices && l.keys[idx].isLetter) idx else TouchPills.NONE
+        if (touchPills.move(pid, letter, x, y, t)) {
+            invalidate()
+            if (touchPills.anyMoving(SystemClock.uptimeMillis())) ensureAnimating()
+        }
+    }
+
+    /**
+     * Each thumb's pill: the letter under it on the popup's background, magnified, over the key or
+     * beside it on the top row. A swap draws the old letter fading under the new.
+     */
+    private fun drawPills(canvas: Canvas, l: KeyboardLayout?, now: Long) {
+        if (l == null || !motionRuns(motion.pill)) return
+        val bgAlpha = popupBgPaint.alpha
+        val textAlpha = labelPaint.alpha
+        for (i in 0 until TouchPills.SLOTS) {
+            if (!touchPills.shown(i, now)) continue
+            val idx = touchPills.key(i)
+            if (idx !in l.keys.indices || idx !in keyRects.indices) continue
+            val key = keyRects[idx]
+            TouchPills.place(pillBox, touchPills.x(i), key.top, key.width(), key.height(), width.toFloat(), keyGapPx)
+            pillRect.set(pillBox[0], pillBox[1], pillBox[2], pillBox[3])
+            val shrink = (1f - touchPills.scale(i, now)) / 2f
+            pillRect.inset(pillRect.width() * shrink, pillRect.height() * shrink)
+            val a = touchPills.alpha(i, now)
+            // A darker edge a dp below: the pill reads as lifted off the keys, with no blur.
+            pillRect.offset(0f, pillEdgePx)
+            pillEdgePaint.alpha = (PILL_EDGE_ALPHA * a).toInt()
+            canvas.drawRoundRect(pillRect, cornerPx, cornerPx, pillEdgePaint)
+            pillRect.offset(0f, -pillEdgePx)
+            popupBgPaint.alpha = (bgAlpha * a).toInt()
+            canvas.drawRoundRect(pillRect, cornerPx, cornerPx, popupBgPaint)
+            val swap = touchPills.swap(i, now)
+            val prior = touchPills.priorKey(i)
+            if (swap < 1f && prior in l.keys.indices) drawPillLetter(canvas, l.keys[prior], a * (1f - swap), textAlpha)
+            drawPillLetter(canvas, l.keys[idx], a * swap, textAlpha)
+        }
+        popupBgPaint.alpha = bgAlpha
+        labelPaint.alpha = textAlpha
+    }
+
+    private fun drawPillLetter(canvas: Canvas, key: Key, share: Float, fullAlpha: Int) {
+        if (share <= 0f) return
+        val label = if (key.isLetter && uppercase) key.label.uppercase() else key.label
+        labelPaint.alpha = (fullAlpha * share).toInt()
+        labelPaint.textSize = if (label.length > 1) pillRect.height() * 0.32f else pillRect.height() * 0.45f
+        val baseline = pillRect.centerY() - (labelPaint.descent() + labelPaint.ascent()) / 2f
+        canvas.drawText(label, pillRect.centerX(), baseline, labelPaint)
+    }
+
+    /** [idx] is down: drawn pressed, and with the spring on it pops. */
+    private fun pressKey(idx: Int) {
+        if (!pressedKeys.add(idx) || !motionRuns(motion.spring)) return
+        keySprings.press(idx, SystemClock.uptimeMillis())
+        ensureAnimating()
+    }
+
+    /** [idx] is up: a springing key sinks back from where it was. */
+    private fun releaseKey(idx: Int) {
+        if (!pressedKeys.remove(idx)) return
+        keySprings.release(idx, SystemClock.uptimeMillis())
+        if (keySprings.settling(idx, SystemClock.uptimeMillis())) ensureAnimating()
+    }
+
     override fun onDraw(canvas: Canvas) {
         staticLayer?.let { canvas.drawBitmap(it, 0f, 0f, null) }
         drawChordLabels(canvas)
         val l = layout
+        val springs = motionRuns(motion.spring)
+        val now = SystemClock.uptimeMillis()
         if (pressedKeys.isNotEmpty() && l != null) {
-            for (idx in pressedKeys) {
-                if (idx !in l.keys.indices) continue
-                val key = l.keys[idx]
-                if (key.chromeless) continue
-                // Insets are immutable between rebuilds; reusing them avoids a
-                // RectF allocation on every animation frame while a key is held.
-                val inset = keyInsets[idx]
-                canvas.drawRoundRect(inset, cornerPx, cornerPx, pressedPaint)
-                drawBorder(canvas, inset)
-                val label = if (key.isLetter && uppercase) key.label.uppercase() else key.label
-                if (label.isNotEmpty() && key.type == KeyType.CHAR) {
-                    labelPaint.textSize =
-                        if (label.length > 1) inset.height() * 0.32f else inset.height() * 0.45f
-                    val baseline = inset.centerY() - (labelPaint.descent() + labelPaint.ascent()) / 2f
-                    canvas.drawText(label, inset.centerX(), baseline, labelPaint)
-                }
+            for (idx in pressedKeys) drawPressed(canvas, l, idx, if (springs) keySprings.scale(idx, now) else 1f, 1f)
+        }
+        if (springs && l != null && keySprings.anyMoving(now)) {
+            for (idx in 0 until minOf(keySprings.size, l.keys.size)) {
+                if (idx in pressedKeys || !keySprings.settling(idx, now)) continue
+                drawPressed(canvas, l, idx, keySprings.scale(idx, now), keySprings.held(idx, now))
             }
         }
         if (!zenMode) {
-            val now = SystemClock.uptimeMillis()
             drawWake(canvas, now)
             if (swipeLook.drawsTrail) {
                 sparkRenderer.draw(canvas, now)
                 trailRenderer.draw(canvas, now)
                 burstRenderer.draw(canvas, now)
             }
+            drawPills(canvas, l, now)
+            drawMeter(canvas, l, now)
         }
         drawSpeed(canvas)
         drawPreview(canvas)
@@ -1605,6 +1785,7 @@ class KeyboardView @JvmOverloads constructor(
                         ensureAnimating()
                     }
                 }
+                if (key?.isLetter == true && motionRuns(motion.pill) && touchPills.down(pid, keyIdx, x, y, t)) invalidate()
                 ROUTE_ENGINE
             }
             chord != null -> ROUTE_CHORD
@@ -1667,7 +1848,7 @@ class KeyboardView @JvmOverloads constructor(
             scheduleHold(pid, keyIdx)
         }
         if (keyIdx != -1) {
-            pressedKeys.add(keyIdx)
+            pressKey(keyIdx)
             invalidate()
         }
     }
@@ -1697,8 +1878,8 @@ class KeyboardView @JvmOverloads constructor(
         if (!TouchRules.handsOverToSwipe(LayoutMutations.isNumberRowKey(from), dx * dx + dy * dy, holdSlopPx * holdSlopPx, onLetter)) return
         if (engine?.onPointerDown(pid, x, y, t) != true) return
         if (pid == pendingHoldPid) cancelHold()
-        pressedKeys.remove(downKeyByPointer[pid])
-        pressedKeys.add(idx)
+        releaseKey(downKeyByPointer[pid])
+        pressKey(idx)
         invalidate()
         DecodeTrace.log { "  touch handover from=${from.output} to=${l.keys[idx].output}" }
         routeByPointer[pid] = ROUTE_ENGINE
@@ -1743,8 +1924,8 @@ class KeyboardView @JvmOverloads constructor(
             applySlideFlip()
         }
         val startKey = keyIndexAt(first.first, first.second).takeIf { it != -1 } ?: idx
-        pressedKeys.remove(downKeyByPointer[pid])
-        pressedKeys.add(idx)
+        releaseKey(downKeyByPointer[pid])
+        pressKey(idx)
         invalidate()
         DecodeTrace.log {
             "  touch handover from=shift to=${l.keys[idx].output} start=${l.keys.getOrNull(startKey)?.output} samples=${stroke.size}"
@@ -1801,8 +1982,8 @@ class KeyboardView @JvmOverloads constructor(
         spaceSlideLocked = false
         spaceRolled = false
         dropChordLabels(ChordTrigger.SPACE)
-        pressedKeys.remove(downKeyByPointer[pid])
-        pressedKeys.add(idx)
+        releaseKey(downKeyByPointer[pid])
+        pressKey(idx)
         invalidate()
         DecodeTrace.log {
             "  touch handover from=space to=${l.keys[idx].output} rose=$rose rolled=$rolled " +
@@ -2053,6 +2234,8 @@ class KeyboardView @JvmOverloads constructor(
                 }
                 routeByPointer[pid] = ROUTE_ALT_POPUP
                 popupPointer = pid
+                // The menu shows the letter and its choices where the pill sits: the pill fades now.
+                liftPill(pid)
                 val base = if (uppercase && key.isLetter) key.label.uppercase() else key.label
                 val alts = if (uppercase && key.isLetter) {
                     key.alternates.map(ActionRow::shifted)
@@ -2317,6 +2500,7 @@ class KeyboardView @JvmOverloads constructor(
                 ROUTE_ENGINE -> if (e != null) {
                     e.onPointerMove(pid, x, y, ev.eventTime)
                     addTrailPoint(e, pid, x, y, ev.eventTime)
+                    pillMove(pid, x, y, ev.eventTime)
                 }
                 // After a spacebar chord the touch is spent: it neither slides nor arms again.
                 ROUTE_SPACE -> if (!spaceChordFired && !spaceRolled) {
@@ -2402,7 +2586,7 @@ class KeyboardView @JvmOverloads constructor(
                     // Handed over from a digit or the spacebar and lifted without drawing a
                     // swipe: a tap that drifted onto a letter, so the key it began on is what it types.
                     engine?.cancelPointer(pid)
-                    pressedKeys.remove(downKeyByPointer[pid])
+                    releaseKey(downKeyByPointer[pid])
                     downKeyByPointer[pid] = handoverFrom[pid]
                     DecodeTrace.log { "  touch handover undone, a tap" }
                     dispatchTap(pid, t)
@@ -2424,6 +2608,7 @@ class KeyboardView @JvmOverloads constructor(
                     DecodeTrace.log { "  touch ignored reason=resting held=${t - downTimeByPointer[pid]}ms key=${key?.output}" }
                     listener?.onRestingFingerDropped()
                 } else {
+                    engine?.streamIdOf(pid)?.let { lastLiftStream = it }
                     engine?.onPointerUp(pid, x, y, t)
                 }
                 trailLeadIn.drop(pid)
@@ -2513,9 +2698,11 @@ class KeyboardView @JvmOverloads constructor(
                 if (chordLift(pid, dx, dy) == ChordLift.FIRE) fireChord(pid, t) else dispatchTap(pid, t)
             }
         }
+        // Every route: a hold's menu moved the pointer off the engine, and its lift still ends the pill.
+        liftPill(pid)
         val keyIdx = downKeyByPointer[pid]
         if (keyIdx != -1) {
-            pressedKeys.remove(keyIdx)
+            releaseKey(keyIdx)
             invalidate()
         }
         if (pid == modeHoldPointer) {
@@ -2644,9 +2831,11 @@ class KeyboardView @JvmOverloads constructor(
             }
             ROUTE_MODE_HOLD, ROUTE_ALT_POPUP -> dismissPopup()
         }
+        // Every route: a hold's menu moved the pointer off the engine, and its lift still ends the pill.
+        liftPill(pid)
         val keyIdx = downKeyByPointer[pid]
         if (keyIdx != -1) {
-            pressedKeys.remove(keyIdx)
+            releaseKey(keyIdx)
             invalidate()
         }
         if (pid == modeHoldPointer) {
@@ -2708,6 +2897,8 @@ class KeyboardView @JvmOverloads constructor(
         burstRenderer.clear()
         sparkRenderer.clear()
         keyWake.clear()
+        keySprings.clear()
+        touchPills.clear()
         invalidate()
     }
 
@@ -2770,6 +2961,16 @@ class KeyboardView @JvmOverloads constructor(
 
         /** Samples a touch holds before the engine calls it a swipe ([TrailLeadIn]). */
         const val TRAIL_LEAD_IN_POINTS = 64
+
+        /** The pill's edge: how far below it, and how dark at full alpha (of 255). Set by eye upstream. */
+        const val PILL_EDGE_DP = 1f
+        const val PILL_EDGE_ALPHA = 64
+
+        // The rhythm meter: a thin band inside the spacebar's top edge, 80% of its width at full.
+        const val METER_HEIGHT_DP = 3f
+        const val METER_GAP_DP = 3f
+        const val METER_WIDTH_SHARE = 0.8f
+        const val METER_ALPHA = 200
         const val ROUTE_NONE = 0
         const val ROUTE_ENGINE = 1
         const val ROUTE_SPECIAL = 2

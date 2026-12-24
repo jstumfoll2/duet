@@ -20,6 +20,7 @@ import com.kinetica.keyboard.ui.Hsv
 import com.kinetica.keyboard.ui.TrailLook
 import com.kinetica.keyboard.ui.KeyBorder
 import com.kinetica.keyboard.ui.KeyboardTheme
+import com.kinetica.keyboard.ui.Motion
 import com.kinetica.keyboard.ui.PressEffect
 import com.kinetica.keyboard.ui.SwipeLook
 import com.kinetica.keyboard.ui.TrailStyle
@@ -82,6 +83,8 @@ data class KeyboardConfig(
     val trailBaseHue: Float,
     /** Saturation and brightness the trail and press effects draw at; an exact colour sets both. */
     val trailSaturation: Float,
+    /** The Keyboard look > Motion switches (upstream 4.0), each off by default. */
+    val motion: Motion = Motion(),
     /** The background image's pick stamp, empty for none ([Prefs.BACKDROP]). */
     val backdropStamp: String,
     /** Image opacity over the theme background, and the keys' over the image, in percent. */
@@ -398,6 +401,11 @@ data class KeyboardConfig(
             ),
             autospaceSmart = prefs.getBoolean(Prefs.AUTOSPACE_SMART, Prefs.DEFAULT_AUTOSPACE_SMART),
             zenMode = prefs.getBoolean(Prefs.ZEN_MODE, Prefs.DEFAULT_ZEN),
+            motion = Motion(
+                spring = prefs.getBoolean(Prefs.MOTION_SPRING, Prefs.DEFAULT_MOTION),
+                pill = prefs.getBoolean(Prefs.MOTION_PILL, Prefs.DEFAULT_MOTION),
+                meter = prefs.getBoolean(Prefs.MOTION_METER, Prefs.DEFAULT_MOTION),
+            ),
             vibration = prefs.getBoolean(Prefs.VIBRATION, Prefs.DEFAULT_VIBRATION),
             vibrationIntensity = prefs.getInt(
                 Prefs.VIBRATION_INTENSITY, Prefs.DEFAULT_VIBRATION_INTENSITY,

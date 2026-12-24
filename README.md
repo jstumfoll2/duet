@@ -291,6 +291,10 @@ F-Droid.
   terminals, get key events. Under the landscape split the symbol pages split too, and the number
   pad and editing page show whole on each side. The comma or period key can open the emoji
   picker, and the trail has width and opacity sliders.
+- **From Kinetica 4.0.** Faster decoding, learned capitals that stand by vote (a name typed with a
+  capital three times leads its list), and next-word picks that learn which offers you pass over.
+  Keyboard look > Motion has a key spring, a touch pill (a magnified key over each thumb) and a
+  rhythm meter on the spacebar, all off by default and off when the phone's animations are off.
 - **Typing accuracy screen (off by default).** *Count my typing accuracy* keeps per-day counts of
   words, bar picks, retypes and typing time, and *Typing accuracy* shows the retype rate, the
   share picked from the bar and words per minute for today, 7 and 30 days. Numbers only, never

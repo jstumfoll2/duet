@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.database.ContentObserver
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Build
@@ -139,6 +140,14 @@ import java.util.concurrent.atomic.AtomicInteger
 class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.Callbacks {
 
     internal val mainHandler = Handler(Looper.getMainLooper())
+
+    // Developer options > Animator duration scale, watched: a change reaches the open keyboard at once.
+    private val animatorScaleObserver = object : ContentObserver(mainHandler) {
+        override fun onChange(selfChange: Boolean) {
+            keyboardView?.animatorScale =
+                Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }
+    }
     private val backdrop by lazy { BackdropLoader(this, mainHandler) }
 
     /** The spacebar's words per minute (TypingSpeed), and the touch span of the word in hand. */
@@ -710,6 +719,9 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
 
     override fun onCreate() {
         super.onCreate()
+        contentResolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, animatorScaleObserver,
+        )
         touchModel.restore(getSharedPreferences(TOUCH_MODEL_PREFS, MODE_PRIVATE).getString(TOUCH_MODEL_KEY, null))
         touchModelSaved = touchModel.learned
         aimModel.restore(getSharedPreferences(TOUCH_MODEL_PREFS, MODE_PRIVATE).getString(AIM_MODEL_KEY, null))
@@ -874,6 +886,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
 
     override fun onDestroy() {
         destroyed = true
+        contentResolver.unregisterContentObserver(animatorScaleObserver)
         loadGeneration.incrementAndGet()
         backdrop.shutdown()
         prefListener?.let {
@@ -1267,6 +1280,8 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
     private fun applyViewConfig() {
         val kv = keyboardView ?: return
         kv.zenMode = config.zenMode
+        kv.motion = config.motion
+        kv.animatorScale = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         kv.holdMenuOnLift = config.holdMenuOnLift
         // A swipe trail visually leaks what was typed, so a password field never draws
         // one. A no-learning field does: the trail shows the user their own thumb and is
@@ -6488,6 +6503,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
 
     private fun commitWordInternal(word: String) {
         joinedCommit = null
+        if (word.isNotEmpty()) keyboardView?.meterBeat()
         // Read before composer.commitWord empties the tokens.
         val shapePath = shapePathInHand()
         wholeWordArmStart = if (word.isNotEmpty() && composer?.hasSwipeToken() == true) cursorExpected() - word.length else -1
