@@ -46,16 +46,31 @@ class BackspaceSwipeTest {
     fun aRefusedTouchBecomesAStrokeFromItsFirstLetter() {
         val s = BackspaceSwipe()
         s.begin(3, 900f, 300f, 1000, locked = false)
-        // Up and left off backspace (key 40), onto letter 25.
+        // Up and left off backspace (key 40), onto letters 25, 17 and 8.
         assertEquals(Verdict.SLIDE, s.onMove(3, 895f, 290f, 1008, 40, false, kw, slop, staged = false))
         assertEquals(Verdict.REFUSED, s.onMove(3, 860f, 230f, 1016, 40, false, kw, slop, staged = false))
         assertEquals("steep", s.refusal)
         assertTrue(s.spent)
-        assertEquals(Verdict.HANDOVER, s.onMove(3, 840f, 200f, 1024, 25, true, kw, slop, staged = false))
+        assertEquals(Verdict.REFUSED, s.onMove(3, 840f, 200f, 1024, 25, true, kw, slop, staged = false))
+        assertEquals(Verdict.REFUSED, s.onMove(3, 780f, 160f, 1032, 17, true, kw, slop, staged = false))
+        assertEquals(Verdict.HANDOVER, s.onMove(3, 700f, 100f, 1040, 8, true, kw, slop, staged = false))
         val stroke = s.stroke()
-        assertEquals(1, stroke.size)
+        assertEquals(3, stroke.size)
         assertEquals(Triple(840f, 200f, 1024L), stroke.first())
-        assertEquals(1, s.lettersCrossed)
+        assertEquals(3, s.lettersCrossed)
+    }
+
+    @Test
+    fun aFlickUpOntoTheKeyAboveStaysBackspacesShortcut() {
+        // Owner report after PR #201: swipe up on backspace for `?` went to the letters.
+        val s = BackspaceSwipe()
+        s.begin(4, 900f, 300f, 1000, locked = false)
+        assertEquals(Verdict.REFUSED, s.onMove(4, 898f, 240f, 1010, 40, false, kw, slop, staged = false))
+        assertEquals(Verdict.REFUSED, s.onMove(4, 895f, 190f, 1020, 19, true, kw, slop, staged = false))
+        assertEquals(Verdict.REFUSED, s.onMove(4, 893f, 120f, 1030, 9, true, kw, slop, staged = false))
+        assertEquals(2, s.lettersCrossed)
+        assertFalse(BackspaceSwipe.handsOver(letters = 2, travelKw = 1.8f))
+        assertTrue(BackspaceSwipe.handsOver(letters = 2, travelKw = 2.6f))
     }
 
     @Test
