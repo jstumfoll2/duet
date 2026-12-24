@@ -74,7 +74,7 @@ class SwipeTicksTest {
 
     /** The opening tag that carries [key], from its '<' to its '>'. */
     private fun openTag(xml: String, key: String): String {
-        val at = xml.indexOf("android:key="$key"")
+        val at = xml.indexOf("android:key=\"$key\"")
         assertTrue("$key is in keyboard_prefs.xml", at >= 0)
         return xml.substring(xml.lastIndexOf('<', at), xml.indexOf('>', at) + 1)
     }
