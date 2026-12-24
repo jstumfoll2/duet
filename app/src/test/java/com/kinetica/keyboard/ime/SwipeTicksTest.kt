@@ -46,13 +46,13 @@ class SwipeTicksTest {
 
     @Test
     fun theTickIsOffByDefaultAndStandsAlone() {
-        val c = KeyboardConfig.from(MapPrefs(emptyMap()))
+        val c = MapPrefs.config()
         assertFalse(c.swipeTicks)
         assertEquals(SwipeTicks.DEFAULT_STRENGTH, c.swipeTickStrength)
         assertEquals(SwipeTicks.DEFAULT_GAP_MS, c.swipeTickGapMs)
-        val on = KeyboardConfig.from(MapPrefs(mapOf(Prefs.SWIPE_TICKS to true, Prefs.VIBRATION to false)))
+        val on = MapPrefs.config(mapOf(Prefs.SWIPE_TICKS to true, Prefs.VIBRATION to false))
         assertTrue("not under Vibration", on.swipeTicks)
-        val wild = KeyboardConfig.from(MapPrefs(mapOf(Prefs.SWIPE_TICK_STRENGTH to 999, Prefs.SWIPE_TICK_GAP_MS to 1)))
+        val wild = MapPrefs.config(mapOf(Prefs.SWIPE_TICK_STRENGTH to 999, Prefs.SWIPE_TICK_GAP_MS to 1))
         assertEquals(SwipeTicks.STRENGTH_MAX, wild.swipeTickStrength)
         assertEquals(SwipeTicks.GAP_MIN_MS, wild.swipeTickGapMs)
     }
