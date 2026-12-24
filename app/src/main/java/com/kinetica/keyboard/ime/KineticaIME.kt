@@ -35,6 +35,7 @@ import androidx.preference.PreferenceManager
 import com.kinetica.keyboard.R
 import com.kinetica.keyboard.data.DictionaryStore
 import com.kinetica.keyboard.data.KineticaDb
+import com.kinetica.keyboard.data.NextPass
 import com.kinetica.keyboard.data.UserBigram
 import com.kinetica.keyboard.data.UserWord
 import com.kinetica.keyboard.engine.AccentFolder
@@ -964,10 +965,13 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                         extraLang?.let { learnedCases[it] = ConcurrentHashMap(casesOf(extraRows)) }
                         val pairs = pairMap(pairRows)
                         personalPairs = pairs
+                        val passes = passMap(loaded.primary.passRows + loaded.detect?.passRows.orEmpty() + loaded.extra?.passRows.orEmpty())
+                        nextPasses = passes
                         val p = NeuralRerank.primary(neural) { reranker, depth ->
                             WordPredictor(
                                 dict.trie, bigrams, currentGeometry, dict.forms, counts, pairs, lang,
                                 reranker = reranker, rerankDepth = depth, learnedOnly = dict.ownWords,
+                                nextPasses = passes,
                             )
                         }
                         p.touchModel = touchModel
@@ -990,7 +994,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                         secondaryPredictor = alt?.let { (d, b) ->
                             WordPredictor(
                                 d.trie, b, currentGeometry, d.forms, altCounts, altPairs,
-                                language = detectLang ?: "", learnedOnly = d.ownWords,
+                                language = detectLang ?: "", learnedOnly = d.ownWords, nextPasses = passes,
                             )
                         }
                         val xCounts = ConcurrentHashMap<String, Int>(extraRows.size * 2)
@@ -1004,7 +1008,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                         extraPredictor = extra?.let { (d, b) ->
                             WordPredictor(
                                 d.trie, b, currentGeometry, d.forms, xCounts, xPairs,
-                                language = extraLang ?: "", learnedOnly = d.ownWords,
+                                language = extraLang ?: "", learnedOnly = d.ownWords, nextPasses = passes,
                             )
                         }
                         applyWordPenalties()
@@ -2783,6 +2787,11 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         }
         val prev = previousWordForPrediction(ich.textBeforeCursor(PREDICT_TAIL_CHARS))
         val found = if (prev == null) emptyList() else predictNext(prev).filter { it.word.lowercase() !in blockedSpellings }
+        // The offer the next commit judges ([notePass]): the first word shown after prev.
+        val first = found.firstOrNull()
+        if (prev != null && first != null) {
+            nextOffer = NextOffer(AccentFolder.fold(prev.lowercase()), AccentFolder.fold(first.word.lowercase()), first.language)
+        }
         // The pronoun's own capital, which a prediction never went through displayWord for.
         val words = found.map { AutoCapitalization.forWord(it.word, config.language, it.language.ifEmpty { config.language }, config.capitalizeI) }
         val phrase = if (prev == null) emptyList() else phraseAfter(prev)
@@ -5869,7 +5878,10 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                 // A learned capital, as autocorrect gives a German noun its own: the letters
                 // spell a word, so autocorrect leaves them, and the capital is the user's.
                 val capLang = languageOf(finalWord)
-                learnedCapital(finalWord, casesFor(capLang)[finalWord.lowercase()], commonWord(finalWord, capLang))?.let { capital ->
+                learnedCapital(
+                    finalWord, casesFor(capLang)[finalWord.lowercase()], commonWord(finalWord, capLang),
+                    listWord = predictorFor(capLang)?.listHoldsLowercase(finalWord.lowercase()) == true,
+                )?.let { capital ->
                     val typed = tentativeWord
                     replaceTentative(capital)
                     finalWord = capital
@@ -6204,6 +6216,57 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         return out
     }
 
+    /** The idle bar's next-word passes, one map for every resident language, folded keys. */
+    private fun passMap(rows: List<NextPass>): ConcurrentHashMap<String, Int> {
+        val out = ConcurrentHashMap<String, Int>(rows.size * 2 + 1)
+        for (r in rows) out.merge(pairKey(r.prev, r.next), r.passes, ::maxOf)
+        return out
+    }
+
+    /**
+     * Live next-word passes shared by the resident predictors ([WordPredictor.nextWords]); written
+     * by [notePass]. Empty with phrase learning off.
+     */
+    private var nextPasses = ConcurrentHashMap<String, Int>()
+
+    /**
+     * The first next word the bar last offered, kept past the gesture that clears [barPredictions]:
+     * the commit after it says whether it was taken ([passStep]). One commit reads it, then it goes.
+     */
+    private var nextOffer: NextOffer? = null
+
+    /**
+     * The idle bar's offer judged by the commit of [word]: passed over when another word followed
+     * the same one, taken when this word was it ([passStep]). Under [learnPair]'s guards: a pass
+     * needs phrase learning on (upstream Kinetica 4.0).
+     */
+    private fun notePass(context: List<String>?, word: String) {
+        val offer = nextOffer.also { nextOffer = null }
+        if (offer == null || !config.learnPhrases || editorState.teachesNothing) return
+        val step = passStep(offer, context?.getOrNull(context.size - 2), word) ?: return
+        val passes = nextPasses
+        val taken = pairKey(step.taken.first, step.taken.second)
+        val hadPasses = passes.remove(taken) != null
+        val passed = step.passed
+        val count = passed?.let { (p, w) ->
+            passes.compute(pairKey(p, w)) { _, v -> ((v ?: 0) + 1).coerceAtMost(KineticaConstants.NEXT_PASS_MAX) }
+        }
+        DecodeTrace.log {
+            "  next pass prev=${step.taken.first} offered=${offer.word} typed=${step.taken.second}" +
+                (if (count != null) " passes=$count" else " taken") + (if (hadPasses) " cleared" else "")
+        }
+        val now = System.currentTimeMillis()
+        dbExecutor.execute {
+            try {
+                val dao = KineticaDb.get(this).nextPasses()
+                if (hadPasses) dao.clear(step.taken.first, step.taken.second)
+                if (passed != null) dao.pass(passed.first, passed.second, step.lang, KineticaConstants.NEXT_PASS_MAX, now)
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "next pass failed", e)
+            }
+        }
+    }
+
     /** Live pair map backing [lang]'s predictor; the active one by default. */
     private fun pairsFor(lang: String): ConcurrentHashMap<String, Int> = when {
         lang == secondaryLanguage && lang != config.language -> secondaryPairs
@@ -6437,17 +6500,27 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
                 noteFieldCommit(word)
                 noticeWrongLanguage(word, filed)
                 lastCommitLearned = word.lowercase()
-                val held = predictorFor(filed)?.holdsExactSpelling(word) == true
+                val learnedCase = casesFor(filed)[word.lowercase()]?.display
+                val held = heldAsWritten(word, predictorFor(filed)?.holdsExactSpelling(word) == true, learnedCase)
                 voteCase(
                     word, filed,
-                    caseVote(word, proposal, held, textBefore, casesFor(filed)[word.lowercase()]?.display, filed, commonWord(word, filed)),
+                    caseVote(word, proposal, held, textBefore, learnedCase, filed, commonWord(word, filed)),
                 )
                 takeBack.learnedWord(word, filed)
                 calibrationLearned = true
                 // The pair is learned from the same evidence as the word, under the same
                 // guards. composer.commitWord has already pushed, so the predecessor is the
                 // second-from-last context entry; lastCommit is emptied on every field change.
-                learnPair(composer?.contextSnapshot(), word, filed)
+                // The context runs on through a line break or a full stop, the text does not: a
+                // pair (and a pass) only where the text joins the two words (upstream Kinetica 4.0).
+                val context = composer?.contextSnapshot()
+                val prevWord = context?.getOrNull(context.size - 2)
+                val joined = prevWord == null || pairJoins(textBefore, prevWord)
+                if (!joined) DecodeTrace.log { "  learn pair refused prev=$prevWord word=${word.lowercase()} why=gap" }
+                val phrase = if (joined) context else null
+                learnPair(phrase, word, filed)
+                // The bar's offer before this word: taken, or passed over for it.
+                notePass(phrase, word)
             }
         }
         // Not under the learning guard above, and not the same condition: see

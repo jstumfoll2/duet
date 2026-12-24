@@ -79,7 +79,9 @@ class LearnedCapitalsTest {
     fun theLeadChangesOnlyWhenTheFloorIsCrossedOrTheSpellingMoves() {
         assertTrue(leadChanged(LearnedCase("Dennis", 1), LearnedCase("Dennis", 2)))
         assertTrue(leadChanged(LearnedCase("Dennis", 2), LearnedCase("Dennis", 1)))
-        assertFalse(leadChanged(LearnedCase("Dennis", 2), LearnedCase("Dennis", 3)))
+        // Three votes take a list word's capital from second to first.
+        assertTrue(leadChanged(LearnedCase("Dennis", 2), LearnedCase("Dennis", 3)))
+        assertFalse(leadChanged(LearnedCase("Dennis", 3), LearnedCase("Dennis", 4)))
         assertFalse(leadChanged(null, LearnedCase("Dennis", 1)))
     }
 
@@ -89,6 +91,13 @@ class LearnedCapitalsTest {
         assertNull(learnedCapital("dennis", LearnedCase("Dennis", 1)))
         assertNull(learnedCapital("Dennis", LearnedCase("Dennis", 3)))
         assertNull(learnedCapital("dennis", null))
+        // A word the bundled list holds lowercase needs three votes.
+        assertNull(learnedCapital("dennis", LearnedCase("Dennis", 2), listWord = true))
+        assertEquals("Dennis", learnedCapital("dennis", LearnedCase("Dennis", 3), listWord = true))
+        // A case set by hand takes no vote.
+        val locked = LearnedCase("Dennis", com.kinetica.keyboard.engine.KineticaConstants.CASE_VOTES_LOCKED)
+        assertNull(nextCase(locked, CaseVote(-1, null)))
+        assertNull(nextCase(locked, CaseVote(1, "DENNIS")))
     }
 
     @Test

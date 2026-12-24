@@ -82,6 +82,12 @@ class WordPredictor(
     private val edgeTapGapKw: Float = KineticaConstants.EDGE_TAP_GAP_KW,
     /** [LoadedDictionary.learned]: spellings in the trie that the bundled list does not hold. */
     private val learnedOnly: Set<String> = emptySet(),
+    /**
+     * Live next-word passes, keyed as [personalBigrams]: how often the idle bar offered a word first
+     * after another and the user wrote something else ([KineticaConstants.NEXT_PASS_FADE]). Shared by
+     * every resident; empty unless phrase learning is on.
+     */
+    private val nextPasses: Map<String, Int> = emptyMap(),
 ) {
     /**
      * The decoder switches in force when this predictor was built (#184). A decode the composer
@@ -403,8 +409,16 @@ class WordPredictor(
                 if (!k.startsWith(prefix) || count < KineticaConstants.PERSONAL_PAIR_MIN_COUNT) continue
                 val node = trie.nodeFor(k.substring(prefix.length))
                 if (node < 0) continue
-                score[node] = (score[node] ?: 1f) *
-                    (1f + KineticaConstants.PERSONAL_BIGRAM_BOOST * kotlin.math.ln(1f + count))
+                score[node] = (score[node] ?: 1f) + KineticaConstants.PERSONAL_NEXT_WEIGHT * kotlin.math.ln(1f + count)
+            }
+        }
+        if (personal && nextPasses.isNotEmpty()) {
+            val prefix = pairKey(key, "")
+            for ((k, passes) in nextPasses) {
+                if (passes <= 0 || !k.startsWith(prefix)) continue
+                val node = trie.nodeFor(k.substring(prefix.length))
+                val s = score[node] ?: continue
+                score[node] = 1f + (s - 1f) * fadeAfter(passes)
             }
         }
         val p = penalties
@@ -461,6 +475,16 @@ class WordPredictor(
         val variants = forms[node] ?: return trie.wordOf(node) == word
         return variants.any { it.display == word }
     }
+
+    /** The share of a next-word offer's weight above 1 kept after [passes] passes. */
+    private fun fadeAfter(passes: Int): Float =
+        Math.pow(KineticaConstants.NEXT_PASS_FADE.toDouble(), passes.coerceAtMost(KineticaConstants.NEXT_PASS_MAX).toDouble()).toFloat()
+
+    /**
+     * Whether the bundled list holds [lower] as written, lowercase: a capital learned on it competes
+     * with it (`LearnedCase.tier`). Not a word only learning put here.
+     */
+    fun listHoldsLowercase(lower: String): Boolean = lower !in learnedOnly && holdsExactSpelling(lower)
 
     /**
      * [holdsSpelling], by the bundled list alone. With no primary language a learned spelling would
@@ -1540,6 +1564,9 @@ class WordPredictor(
     // pass's samples on two-thumb long buffers. Cleared at every decode; decode thread only.
     /** The score's saturation for the decode in progress, from its buffer's swiped arc. */
     private var saturation = KineticaConstants.GEO_SATURATION_KW
+    /** Children in frequency order, kept for the predictor's life; decode thread only. */
+    private val freqOrder by lazy(LazyThreadSafetyMode.NONE) { ChildOrder(trie) }
+
     private val cutMemo = HashMap<SwipeToken, HashMap<Long, Halves?>>()
     private val ownMemo = HashMap<SwipeToken, HashMap<Long, Halves?>>()
 
@@ -1901,9 +1928,13 @@ class WordPredictor(
             return out
         }
 
-        /** Letters the rest of the input needs once the open piece holds [consumed] of its own. */
-        private fun lettersStillNeeded(m: Matcher.Segment, consumed: Int, nextTi: Int): Int {
-            var need = maxOf(0, m.minLetters - consumed)
+        /**
+         * Letters the input outside the open piece still needs. Fixed while one piece is read: the
+         * cursors, parked tails and pending tails change only between pieces. Read once per piece
+         * into [pieceRest], not at every letter: per letter it was an eighth of the stream pass.
+         */
+        private fun restOutside(nextTi: Int): Int {
+            var need = 0
             val sr = streamRestMin
             if (sr != null) {
                 for (s in sr.indices) {
@@ -2617,6 +2648,32 @@ class WordPredictor(
             seg: Matcher.Segment,
             nextTi: Int,
         ) {
+            if (lettersInSeg != 0) {
+                return descendLetters(node, ti, depth, segStartDepth, lettersInSeg, idealLen, lastIdx, prevLetter, tapPen, contactKeep, seg, nextTi)
+            }
+            val outer = pieceRest
+            pieceRest = restOutside(nextTi)
+            descendLetters(node, ti, depth, segStartDepth, lettersInSeg, idealLen, lastIdx, prevLetter, tapPen, contactKeep, seg, nextTi)
+            pieceRest = outer
+        }
+
+        /** [restOutside] for the piece being read; set by its first letter's call, restored after. */
+        private var pieceRest = 0
+
+        private fun descendLetters(
+            node: Int,
+            ti: Int,
+            depth: Int,
+            segStartDepth: Int,
+            lettersInSeg: Int,
+            idealLen: Float,
+            lastIdx: Int,
+            prevLetter: Int,
+            tapPen: Float,
+            contactKeep: Float,
+            seg: Matcher.Segment,
+            nextTi: Int,
+        ) {
             if (branchExhausted()) {
                 if (traced) noteBudgetStop(depth)
                 return
@@ -2625,14 +2682,19 @@ class WordPredictor(
             if (traced && depth > 0) visitsByFirst!![letters[0]]++
             if (streaming || rescue) steps++
             val m = seg
-            val count = orderChildrenByFreq(node, depth)
-            if (count == 0) return
-            val order = childOrder[depth]
+            // A piece's first letter on a strict start reads only the keys its start admits: the
+            // rest refuse at the start gate below with no other work (upstream Kinetica 4.0).
+            val strictStart = lettersInSeg == 0 && !m.softStart && !rescue && !(ti == 0 && depth == 0)
             val shortest = if (KineticaConstants.LENGTH_BOUND_PRUNE) {
-                depth + 1 + lettersStillNeeded(m, lettersInSeg + 1, nextTi)
+                depth + 1 + maxOf(0, m.minLetters - (lettersInSeg + 1)) + pieceRest
             } else {
                 0
             }
+            val count = if (strictStart) orderStartChildren(node, depth, m) else orderChildrenByFreq(node, depth)
+            // Diagnostics only: the refusals the full loop would have counted (a budget stop aside).
+            if (strictStart && traced) gateStart += startRefusals(node, m, shortest)
+            if (count == 0) return
+            val order = childOrder[depth]
 
             // Root fairness: the key nearest the path's start point is the strongest geometric
             // signal, so its subtree is explored first with half the emit budget (deep words
@@ -2820,28 +2882,37 @@ class WordPredictor(
             }
         }
 
+        /** Fills childOrder[depth] with [node]'s children best-first ([ChildOrder]) and returns their count. */
+        private fun orderChildrenByFreq(node: Int, depth: Int): Int = freqOrder.fill(node, childOrder[depth])
+
         /**
-         * Fills childOrder[depth] with [node]'s children sorted best-first by
-         * subtree frequency and returns the child count: if the candidate cap
-         * ever bites, it bites the rarest subtrees.
+         * [orderChildrenByFreq] kept to the children that may open a strict-start piece: a start key
+         * or the apostrophe read through, in the full order. Every other child refuses at the start
+         * gate with no other work, so the walk is the same.
          */
-        private fun orderChildrenByFreq(node: Int, depth: Int): Int {
-            val count = trie.childCount(node)
-            if (count == 0) return 0
-            val first = trie.firstChild(node)
+        private fun orderStartChildren(node: Int, depth: Int, m: Matcher.Segment): Int {
+            val count = orderChildrenByFreq(node, depth)
             val order = childOrder[depth]
-            for (i in 0 until count) order[i] = first + i
-            for (i in 1 until count) {
-                val v = order[i]
-                val key = trie.maxDescendantFreq(v)
-                var j = i - 1
-                while (j >= 0 && trie.maxDescendantFreq(order[j]) < key) {
-                    order[j + 1] = order[j]
-                    j--
-                }
-                order[j + 1] = v
+            var n = 0
+            for (i in 0 until count) {
+                val child = order[i]
+                val code = trie.letter(child)
+                if (code == alphabet.apostrophe || (g.hasKey(code) && m.isStart(code))) order[n++] = child
             }
-            return count
+            return n
+        }
+
+        /** The trace's start-gate refusals [orderStartChildren] skipped, counted as the full loop would. */
+        private fun startRefusals(node: Int, m: Matcher.Segment, shortest: Int): Int {
+            var refused = 0
+            val first = trie.firstChild(node)
+            for (i in 0 until trie.childCount(node)) {
+                val child = first + i
+                val code = trie.letter(child)
+                if (code == alphabet.apostrophe || trie.maxWordLen(child) < shortest) continue
+                if (g.hasKey(code) && !m.isStart(code)) refused++
+            }
+            return refused
         }
 
         /**

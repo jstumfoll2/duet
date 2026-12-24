@@ -212,27 +212,8 @@ internal class ThumbBeam(
                 }
             }
             if (best.isEmpty()) break
-            val sorted = best.values.sortedBy { it.priority }
-            frontier = if (sorted.size > width) sorted.subList(0, width) else sorted
             val w = watch
-            if (w != null) {
-                reached = depth + 1
-                if (sorted.size > width) {
-                    capped = true
-                    cutAt[depth + 1] = frontier.last().priority
-                    cutSplit[depth + 1] = splitOf(frontier.last())
-                }
-            }
-            if (w != null && depth < w.size && watchStage.isEmpty()) {
-                val rank = sorted.indexOfFirst { it.node == w[depth] }
-                if (rank < 0) watchStage = "gen@${depth + 1}"
-                else if (frontier.none { it.node == w[depth] }) {
-                    watchStage = "width@${depth + 1}"
-                    val t = sorted[rank]
-                    watchDetail = "rank=$rank of ${sorted.size} pri=${t.priority} cost=${t.cost} tap=${t.tapPen} cut=${frontier.last().priority} " +
-                        "top=" + frontier.take(6).joinToString(",") { trie.wordOf(it.node) + ":" + "%.2f".format(it.priority) }
-                }
-            }
+            frontier = if (w == null) keptOf(best.values) else keptWatched(best.values, w, depth)
             for (h in frontier) {
                 if (attempts >= maxAttempts) break
                 maybeEmit(h)
@@ -243,6 +224,32 @@ internal class ThumbBeam(
             "beam[width=${KineticaConstants.BEAM_WIDTH},tokens=${tokens.size}] expansions=$expansions " +
                 "attempts=$attempts cands=$offered"
         }
+    }
+
+    /** The [width] cheapest states, in priority order ([firstByPriority]). */
+    private fun keptOf(all: Collection<Hyp>): List<Hyp> = firstByPriority(all, width) { it.priority }
+
+    /** The diagnostics' frontier: the whole sort, so a watched target's rank and the cut are read. */
+    private fun keptWatched(all: Collection<Hyp>, w: IntArray, depth: Int): List<Hyp> {
+        val sorted = all.sortedBy { it.priority }
+        val frontier = if (sorted.size > width) sorted.subList(0, width) else sorted
+        reached = depth + 1
+        if (sorted.size > width) {
+            capped = true
+            cutAt[depth + 1] = frontier.last().priority
+            cutSplit[depth + 1] = splitOf(frontier.last())
+        }
+        if (depth < w.size && watchStage.isEmpty()) {
+            val rank = sorted.indexOfFirst { it.node == w[depth] }
+            if (rank < 0) watchStage = "gen@${depth + 1}"
+            else if (frontier.none { it.node == w[depth] }) {
+                watchStage = "width@${depth + 1}"
+                val t = sorted[rank]
+                watchDetail = "rank=$rank of ${sorted.size} pri=${t.priority} cost=${t.cost} tap=${t.tapPen} cut=${frontier.last().priority} " +
+                    "top=" + frontier.take(6).joinToString(",") { trie.wordOf(it.node) + ":" + "%.2f".format(it.priority) }
+            }
+        }
+        return frontier
     }
 
     private fun expand(h: Hyp, out: MutableList<Hyp>) {

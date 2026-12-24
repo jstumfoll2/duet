@@ -27,6 +27,7 @@ import com.kinetica.keyboard.R
 import com.kinetica.keyboard.data.DictionaryStore
 import com.kinetica.keyboard.data.KineticaDb
 import com.kinetica.keyboard.engine.DictionaryMerger
+import com.kinetica.keyboard.engine.DictionaryLoader
 import com.kinetica.keyboard.engine.KineticaConstants
 import java.io.IOException
 import java.text.DateFormat
@@ -323,8 +324,9 @@ class DictionarySettingsActivity : AppCompatActivity() {
                             .setPositiveButton(android.R.string.ok) { _, _ ->
                                 io.execute {
                                     try {
-                                        KineticaDb.get(this@DictionarySettingsActivity)
-                                            .userBigrams().clearLanguage(s.lang)
+                                        val db = KineticaDb.get(this@DictionarySettingsActivity)
+                                        db.userBigrams().clearLanguage(s.lang)
+                                        db.nextPasses().clearLanguage(s.lang)
                                     } catch (e: RuntimeException) {
                                         toastLater(R.string.dict_db_error)
                                     }
@@ -968,7 +970,7 @@ class DictionarySettingsActivity : AppCompatActivity() {
                         val votes = if (o.has("caseVotes")) o.getInt("caseVotes") else KineticaConstants.LEARNED_CAPITAL_MIN_VOTES
                         dao.setCase(
                             word, lang, display,
-                            votes.coerceIn(KineticaConstants.CASE_VOTES_LOW, KineticaConstants.CASE_VOTES_HIGH),
+                            DictionaryLoader.storedCaseVotes(votes),
                         )
                     }
                     imported++

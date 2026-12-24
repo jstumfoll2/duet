@@ -10,6 +10,7 @@ import androidx.preference.PreferenceManager
 import com.kinetica.keyboard.R
 import com.kinetica.keyboard.data.DictionaryStore
 import com.kinetica.keyboard.data.KineticaDb
+import com.kinetica.keyboard.engine.DictionaryLoader
 import com.kinetica.keyboard.engine.KineticaConstants
 import java.io.File
 import java.io.IOException
@@ -112,6 +113,7 @@ object BackupRun {
                 for (lang in Prefs.ALL_LANGUAGES) {
                     db.userWords().clearLanguage(lang)
                     db.userBigrams().clearLanguage(lang)
+                    db.nextPasses().clearLanguage(lang)
                 }
             }
             for (w in data.words) {
@@ -128,7 +130,7 @@ object BackupRun {
             }
             // After the words: a capital lands on the row its word has just written.
             for (c in data.capitals) {
-                val votes = c.votes.coerceIn(KineticaConstants.CASE_VOTES_LOW, KineticaConstants.CASE_VOTES_HIGH)
+                val votes = DictionaryLoader.storedCaseVotes(c.votes)
                 db.userWords().setCase(c.word, c.lang, c.display, votes)
             }
             for (c in data.chords) {

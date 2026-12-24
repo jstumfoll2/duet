@@ -972,6 +972,24 @@ object KineticaConstants {
     const val PERSONAL_PAIR_MIN_COUNT = 2
 
     /**
+     * The idle bar's weight on a learned pair: `bundled + PERSONAL_NEXT_WEIGHT * ln(1 + pairCount)`,
+     * added, not multiplied. A pair typed twice scores 1 + 2 ln 3 = 3.2, above any bundled pair, so a
+     * user's own phrase leads (upstream Kinetica 4.0: over 2 948 offers top-1 208 to 296). The decode
+     * keeps PERSONAL_BIGRAM_BOOST.
+     */
+    const val PERSONAL_NEXT_WEIGHT = 2.0f
+
+    /**
+     * Each time the idle bar's first next word was passed over (another word typed after the same
+     * one), that offer keeps this share of its weight above 1: `1 + (score - 1) * NEXT_PASS_FADE^passes`;
+     * typing the pair clears its passes. Upstream replay over 2 993 offers: top-1 309 to 344.
+     */
+    const val NEXT_PASS_FADE = 0.95f
+
+    /** Passes kept per pair: at 0.95^60 an offer holds 5% of its weight, as good as gone. */
+    const val NEXT_PASS_MAX = 60
+
+    /**
      * Bundled pairs read per previous word for next-word predictions. The table normalises
      * each context to its own maximum, so the strongest few already carry the ranking.
      */
@@ -1018,6 +1036,20 @@ object KineticaConstants {
     const val LEARNED_CAPITAL_MIN_VOTES = 2
 
     /**
+     * Votes before a learned capital leads a word the bundled list holds lowercase; from
+     * [LEARNED_CAPITAL_MIN_VOTES] up to here it is offered second (upstream Kinetica 4.0: on its
+     * traces 3 is the smallest bar that takes the lead from every stray capital, `done`, `company`).
+     */
+    const val LEARNED_CAPITAL_LIST_MIN_VOTES = 3
+
+    /**
+     * The spelling behind a learned case, as a share of the leading one's count: a second capital
+     * behind its lowercase, or the lowercase behind a capital that leads. Half is about 10
+     * frequency bytes behind, so the two never tie and stay side by side on the bar.
+     */
+    const val LEARNED_CAPITAL_SECOND_SHARE = 0.5
+
+    /**
      * A word whose bundled lowercase spelling has at least this frequency byte never takes a
      * learned capital: about the 140 most common words of a list (English `is`, `it`, `if`, `in`,
      * `will`). Their capitals are the shift's or a slip's, never the user's spelling: a lone `i`
@@ -1033,6 +1065,12 @@ object KineticaConstants {
      */
     const val CASE_VOTES_LOW = -2
     const val CASE_VOTES_HIGH = 5
+
+    /**
+     * The votes of a case set by hand: outside the range, so no vote reaches it or moves it. An
+     * older build clamps it to the top, still settled.
+     */
+    const val CASE_VOTES_LOCKED = 9
 
     // Suggestion-bar badge tiers: 1..7 dots (1 center + up to 6 hexagon corners). Thresholds
     // double per tier, counts 1,2,4,8,16,32,64, so a couple of uses already advance the badge

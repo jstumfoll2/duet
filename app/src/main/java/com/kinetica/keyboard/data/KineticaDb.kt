@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         UserWord::class, ChordShortcut::class, BlockedWord::class, EmojiUse::class,
-        UserBigram::class, Expansion::class,
+        UserBigram::class, Expansion::class, NextPass::class,
     ],
     version = KineticaDb.VERSION,
     exportSchema = false,
@@ -22,10 +22,11 @@ abstract class KineticaDb : RoomDatabase() {
     abstract fun emojiUses(): EmojiUseDao
     abstract fun userBigrams(): UserBigramDao
     abstract fun expansions(): ExpansionDao
+    abstract fun nextPasses(): NextPassDao
 
     companion object {
         /** The schema version. A file from a newer Duet is handled by [DbDowngrade]. */
-        const val VERSION = 8
+        const val VERSION = 9
 
         private const val NAME = "user_dict.db"
 
@@ -131,6 +132,18 @@ abstract class KineticaDb : RoomDatabase() {
             }
         }
 
+        /** v8 -> v9: next-word passes, a new table like v2 -> v3 (upstream Kinetica 4.0). */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS next_passes (" +
+                        "prev TEXT NOT NULL, next TEXT NOT NULL, lang TEXT NOT NULL, " +
+                        "passes INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +
+                        "PRIMARY KEY(prev, next, lang))",
+                )
+            }
+        }
+
         fun get(context: Context): KineticaDb =
             instance ?: synchronized(this) {
                 instance ?: build(context.applicationContext).also { instance = it }
@@ -142,7 +155,7 @@ abstract class KineticaDb : RoomDatabase() {
             val kept = DbDowngrade.setAside(app, NAME, VERSION)
             val builder = Room.databaseBuilder(app, KineticaDb::class.java, NAME).addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
-                MIGRATION_6_7, MIGRATION_7_8,
+                MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
             )
             if (kept != null) {
                 builder.addCallback(object : Callback() {
