@@ -160,4 +160,9 @@
         <item>Aggiunte di recente</item>
         <item>Usate di recente</item>
     </string-array>
+    <string-array name="enter_corrects_entries">
+        <item>Sempre</item>
+        <item>Solo andando a capo</item>
+        <item>Mai</item>
+    </string-array>
 </resources>

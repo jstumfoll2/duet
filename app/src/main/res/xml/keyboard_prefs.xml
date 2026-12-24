@@ -805,6 +805,31 @@
                     app:showSeekBarValue="true"
                     android:dependency="pref_vibration" />
                 <SwitchPreferenceCompat
+                    android:key="pref_swipe_ticks"
+                    android:title="@string/pref_swipe_ticks_title"
+                    app:singleLineTitle="false"
+                    android:summary="@string/pref_swipe_ticks_summary"
+                    android:defaultValue="false" />
+                <SeekBarPreference
+                    android:key="pref_swipe_tick_strength"
+                    android:title="@string/pref_swipe_tick_strength_title"
+                    app:singleLineTitle="false"
+                    android:defaultValue="40"
+                    android:max="100"
+                    app:min="10"
+                    app:showSeekBarValue="true"
+                    android:dependency="pref_swipe_ticks" />
+                <SeekBarPreference
+                    android:key="pref_swipe_tick_gap_ms"
+                    android:title="@string/pref_swipe_tick_gap_title"
+                    app:singleLineTitle="false"
+                    android:summary="@string/pref_swipe_tick_gap_summary"
+                    android:defaultValue="30"
+                    android:max="150"
+                    app:min="10"
+                    app:showSeekBarValue="true"
+                    android:dependency="pref_swipe_ticks" />
+                <SwitchPreferenceCompat
                     android:key="pref_key_sound"
                     android:title="@string/pref_key_sound_title"
                     app:singleLineTitle="false"
@@ -1038,6 +1063,11 @@
                     app:singleLineTitle="false"
                     android:summary="@string/pref_emoji_key_summary"
                     android:defaultValue="true" />
+                <Preference
+                    android:key="pref_dictation_keyboard"
+                    android:title="@string/pref_dictation_keyboard_title"
+                    app:singleLineTitle="false"
+                    android:summary="@string/pref_dictation_keyboard_summary_auto" />
                 <SwitchPreferenceCompat
                     android:key="pref_live_preview"
                     android:title="@string/pref_live_preview_title"
@@ -1108,6 +1138,14 @@
                     app:singleLineTitle="false"
                     android:summary="@string/pref_enter_action_summary"
                     android:defaultValue="true" />
+                <ListPreference
+                    android:key="pref_enter_corrects"
+                    android:title="@string/pref_enter_corrects_title"
+                    app:singleLineTitle="false"
+                    android:summary="@string/pref_enter_corrects_summary"
+                    android:entries="@array/enter_corrects_entries"
+                    android:entryValues="@array/enter_corrects_values"
+                    android:defaultValue="always" />
                 <SwitchPreferenceCompat
                     android:key="pref_enter_hold_sends"
                     android:title="@string/pref_enter_hold_sends_title"

@@ -3,7 +3,10 @@ package com.kinetica.keyboard.ime
 import android.content.Context
 import android.content.Intent
 import android.speech.RecognizerIntent
+import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodManager
+import androidx.preference.PreferenceManager
+import com.kinetica.keyboard.settings.Prefs
 import android.view.inputmethod.InputMethodSubtype
 
 /** Finding the voice typing keyboard the voice key hands input to. */
@@ -20,7 +23,13 @@ internal object VoiceInput {
      * and that subtype, or else a voice-only one that declares no subtypes, with none; null
      * when there is neither.
      */
-    fun target(imm: InputMethodManager, ownPackage: String): Pair<String, InputMethodSubtype?>? {
+    fun target(imm: InputMethodManager, ownPackage: String, chosen: String? = null): Pair<String, InputMethodSubtype?>? {
+        // The keyboard the user chose (upstream Kinetica 4.0), while it is turned on and not this
+        // app: with its voice subtype when it has one, else its first, else none.
+        imm.enabledInputMethodList.firstOrNull { it.id == chosen && it.packageName != ownPackage }?.let { imi ->
+            val subtypes = imm.getEnabledInputMethodSubtypeList(imi, true)
+            return imi.id to (subtypes.firstOrNull { it.mode == VOICE_MODE } ?: subtypes.firstOrNull())
+        }
         var target: Pair<String, InputMethodSubtype?>? = null
         for (imi in imm.enabledInputMethodList) {
             if (imi.packageName == ownPackage) continue
@@ -35,6 +44,24 @@ internal object VoiceInput {
             }
         }
         return target
+    }
+
+    /** The keyboard the user chose for the voice key, by input method id, or null for automatic. */
+    fun chosen(context: Context): String? =
+        PreferenceManager.getDefaultSharedPreferences(context).getString(Prefs.DICTATION_KEYBOARD, null)
+            ?.takeIf { it.isNotBlank() }
+
+    /** Stores the keyboard for the voice key, or with null goes back to automatic. */
+    fun choose(context: Context, id: String?) {
+        val edit = PreferenceManager.getDefaultSharedPreferences(context).edit()
+        if (id == null) edit.remove(Prefs.DICTATION_KEYBOARD) else edit.putString(Prefs.DICTATION_KEYBOARD, id)
+        edit.apply()
+    }
+
+    /** The keyboards turned on that the voice key may switch to: every one but this app. */
+    fun keyboards(context: Context): List<InputMethodInfo> {
+        val imm = context.getSystemService(InputMethodManager::class.java) ?: return emptyList()
+        return imm.enabledInputMethodList.filter { it.packageName != context.packageName }
     }
 
     /** The speech recognizer prompt, for phones whose voice typing is no keyboard of its own. */

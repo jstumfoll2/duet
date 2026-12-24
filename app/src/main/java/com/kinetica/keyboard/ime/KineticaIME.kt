@@ -2435,7 +2435,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             // Enter's hold where a tap writes the newline: the field's action.
             if (key.type == KeyType.ENTER && text == LayoutMutations.ACTION_ALTERNATE) {
                 EnterBehavior.holdAction(editorState, config.enterHoldSends)?.let {
-                    finalizePendingWord()
+                    finalizePendingWord(EnterKind.ACTION)
                     DecodeTrace.log { "  enter action=${it.id} src=hold" }
                     ich.performEditorAction(it.id)
                     updateAutoShift()
@@ -2444,7 +2444,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             }
             // Enter's hold, where enter runs the app's action: the one way left to a newline.
             if (key.type == KeyType.ENTER && text == LayoutMutations.NEWLINE_ALTERNATE) {
-                finalizePendingWord()
+                finalizePendingWord(EnterKind.NEWLINE)
                 commitTracked("\n")
                 updateAutoShift()
                 return
@@ -2534,6 +2534,8 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
             // The rollover measurement: a chord candidate that typed instead, and why.
             DecodeTrace.log { "  chord missed trigger=${trigger.name.lowercase()} key=$key reason=$reason" }
         }
+
+        override fun onSwipeKeyCrossed() = tickForSwipeKey(SystemClock.uptimeMillis())
 
         override fun onKeyPressFeedback(key: Key) {
             cancelAutospace()
@@ -4223,7 +4225,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         cancelAutospace()
         finalizePendingWord()
         val imm = getSystemService(InputMethodManager::class.java) ?: return
-        val target = VoiceInput.target(imm, packageName)
+        val target = VoiceInput.target(imm, packageName, VoiceInput.chosen(this))
         DecodeTrace.log { "  voice switch to=${target?.first ?: "none"}" }
         // Gboard's own voice typing, and most phones', is no keyboard of its own: ask the
         // speech recognizer instead, and write what it heard when the field is back.
@@ -4972,6 +4974,19 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         return true
     }
 
+    private val swipeTicks = SwipeTicks()
+
+    /** A swipe crossed into a new key at [now]: one short tick, unless inside the gap or off (upstream 4.0). */
+    private fun tickForSwipeKey(now: Long) {
+        if (!config.swipeTicks) return
+        swipeTicks.gapMs = config.swipeTickGapMs
+        if (!swipeTicks.fires(now)) return
+        val v = vibrator ?: return
+        if (!v.hasVibrator()) return
+        val amplitude = if (v.hasAmplitudeControl()) SwipeTicks.amplitude(config.swipeTickStrength) else VibrationEffect.DEFAULT_AMPLITUDE
+        v.vibrate(VibrationEffect.createOneShot(SwipeTicks.TICK_MS, amplitude))
+    }
+
     private fun vibrateForKeyPress() {
         if (config.keySound) clickForKeyPress()
         if (!config.vibration) return
@@ -5579,10 +5594,11 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         if (consumeCtrl("enter")) return
         cancelAutospace()
         fixDigitSlip()
-        finalizePendingWord()
         // The symbol pages and the numpad have no enter hold, so their tap keeps the action.
         val holdSends = config.enterHoldSends && keyboardView?.showsLetters != false
-        when (val r = EnterBehavior.tap(editorState, config.enterAction, holdSends)) {
+        val tap = EnterBehavior.tap(editorState, config.enterAction, holdSends)
+        finalizePendingWord(if (tap is EnterBehavior.Result.Action) EnterKind.ACTION else EnterKind.NEWLINE)
+        when (val r = tap) {
             EnterBehavior.Result.Newline -> commitTracked("\n")
             is EnterBehavior.Result.Action -> {
                 DecodeTrace.log { "  enter action=${r.id}" }
@@ -5805,7 +5821,7 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
      * word is unknown and the best candidate is geometrically confident.
      * Returns true when a pending word was committed.
      */
-    private fun finalizePendingWord(): Boolean {
+    private fun finalizePendingWord(enter: EnterKind = EnterKind.NONE): Boolean {
         // The offer's seeded word is not a word in progress and must never be committed.
         if (midWordOffer != null) {
             abandonWord()
@@ -5840,8 +5856,13 @@ class KineticaIME : InputMethodService(), GestureEngine.Listener, WordComposer.C
         lastAutocorrect = null
         val p = predictor
         val threshold = autocorrectThreshold
+        // Enter lets the correction in by the setting, so a search can run on the letters typed.
+        val enterAllows = enterMayCorrect(config.enterCorrects, enter)
+        if (!enterAllows && !comp.hasSwipeToken()) {
+            DecodeTrace.log { "  commit as written reason=enter-${enter.name.lowercase()} choice=${config.enterCorrects.value}" }
+        }
         if (p != null && !comp.hasSwipeToken() && lastLiteral.isNotEmpty() &&
-            !editorState.privateMode && !dangling
+            !editorState.privateMode && !dangling && enterAllows
         ) {
             val keeps = keepsTypedLetters(
                 editedByHand = reloadedWord != null && reloadedByHand,
