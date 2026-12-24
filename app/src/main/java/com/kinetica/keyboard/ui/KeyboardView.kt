@@ -603,6 +603,9 @@ class KeyboardView @JvmOverloads constructor(
     // A touch on shift that may turn out to be a word started low (ShiftSwipe).
     private val shiftSwipe = ShiftSwipe()
 
+    // A touch on backspace that may be a word started on it, or part of a two-thumb word (BackspaceSwipe).
+    private val backspaceSwipe = BackspaceSwipe()
+
     private val bgPaint = Paint()
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val specialKeyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1811,6 +1814,12 @@ class KeyboardView @JvmOverloads constructor(
             key?.type == KeyType.BACKSPACE && backspacePointer == -1 -> {
                 backspacePointer = pid
                 backspaceController.onDown(x, backspaceHoldArmMs, t)
+                val locked = BackspaceSwipe.locks(
+                    otherSwiping = (0 until MAX_POINTERS).any { it != pid && routeByPointer[it] == ROUTE_ENGINE },
+                    sinceLetterLiftMs = t - lastEngineUpTime,
+                )
+                backspaceSwipe.begin(pid, x, y, t, locked)
+                if (locked) DecodeTrace.log { "  backspace slide locked mid-word since=${t - lastEngineUpTime}ms" }
                 ROUTE_BACKSPACE
             }
             key?.type == KeyType.CHAR && EditPage.repeats(key.output) && repeatPointer == -1 -> {
@@ -1912,23 +1921,74 @@ class KeyboardView @JvmOverloads constructor(
         val onLetter = idx in l.keys.indices && l.keys[idx].isLetter
         if (!shiftSwipe.onMove(pid, x, y, t, idx, onLetter, letterWidthPx)) return
         val stroke = shiftSwipe.stroke()
-        val first = stroke.firstOrNull() ?: return
-        val e = engine ?: return
-        if (!e.onPointerDown(pid, first.first, first.second, first.third)) return
-        for (i in 1 until stroke.size) e.onPointerMove(pid, stroke[i].first, stroke[i].second, stroke[i].third)
+        if (!replayStroke(pid, stroke)) return
         shiftSwipe.end(pid)
-        if (pid == pendingHoldPid) cancelHold()
-        if (pid == popupPointer) dismissPopup()
         if (pid == shiftPointer) {
             shiftPointer = -1
             applySlideFlip()
         }
+        finishHandover(pid, stroke, idx, "shift")
+    }
+
+    /**
+     * A touch on backspace that was refused as a slide ([BackspaceSwipe]) and reached a letter is
+     * a word that started on backspace: it becomes a stroke from its first letter, like shift's.
+     */
+    private fun moveBackspace(pid: Int, x: Float, y: Float, t: Long) {
+        if (!backspaceSwipe.isTracking(pid)) {
+            backspaceController.onMove(x, t)
+            return
+        }
+        val l = layout
+        val idx = keyIndexAt(x, y)
+        val onLetter = l != null && idx in l.keys.indices && l.keys[idx].isLetter
+        val wasRefused = backspaceSwipe.refusal != null
+        val verdict = backspaceSwipe.onMove(
+            pid, x, y, t, idx, onLetter, letterWidthPx, holdSlopPx, backspaceController.staging,
+        )
+        if (!wasRefused && backspaceSwipe.refusal != null) {
+            // Drops anything staged and the hold-repeat; the lift is then decided here.
+            backspaceController.cancel()
+            DecodeTrace.log {
+                "  backspace slide refused reason=${backspaceSwipe.refusal} " +
+                    "d=${((downXByPointer[pid] - x) / letterWidthPx.coerceAtLeast(1f)).fmtKw()}," +
+                    "${((y - downYByPointer[pid]) / letterWidthPx.coerceAtLeast(1f)).fmtKw()}kw"
+            }
+        }
+        when (verdict) {
+            BackspaceSwipe.Verdict.SLIDE -> backspaceController.onMove(x, t)
+            BackspaceSwipe.Verdict.REFUSED -> Unit
+            BackspaceSwipe.Verdict.HANDOVER -> if (engineActive && l != null) {
+                val stroke = backspaceSwipe.stroke()
+                if (!replayStroke(pid, stroke)) return
+                backspaceSwipe.end(pid)
+                backspacePointer = -1
+                finishHandover(pid, stroke, idx, "backspace")
+            }
+        }
+    }
+
+    /** Starts [pid] in the engine at the stroke's first sample and replays the rest; false if refused. */
+    private fun replayStroke(pid: Int, stroke: List<Triple<Float, Float, Long>>): Boolean {
+        val first = stroke.firstOrNull() ?: return false
+        val e = engine ?: return false
+        if (!e.onPointerDown(pid, first.first, first.second, first.third)) return false
+        for (i in 1 until stroke.size) e.onPointerMove(pid, stroke[i].first, stroke[i].second, stroke[i].third)
+        return true
+    }
+
+    /** Moves [pid], already replayed into the engine, from the key it landed on to the engine route. */
+    private fun finishHandover(pid: Int, stroke: List<Triple<Float, Float, Long>>, idx: Int, from: String) {
+        val l = layout ?: return
+        val first = stroke.first()
+        if (pid == pendingHoldPid) cancelHold()
+        if (pid == popupPointer) dismissPopup()
         val startKey = keyIndexAt(first.first, first.second).takeIf { it != -1 } ?: idx
         releaseKey(downKeyByPointer[pid])
         pressKey(idx)
         invalidate()
         DecodeTrace.log {
-            "  touch handover from=shift to=${l.keys[idx].output} start=${l.keys.getOrNull(startKey)?.output} samples=${stroke.size}"
+            "  touch handover from=$from to=${l.keys.getOrNull(idx)?.output} start=${l.keys.getOrNull(startKey)?.output} samples=${stroke.size}"
         }
         routeByPointer[pid] = ROUTE_ENGINE
         handoverFrom[pid] = -1
@@ -1939,7 +1999,7 @@ class KeyboardView @JvmOverloads constructor(
         peakDyByPointer[pid] = 0f
         downTimeByPointer[pid] = first.third
         markOverlap(pid)
-        e.streamIdOf(pid)?.let {
+        engine?.streamIdOf(pid)?.let {
             if (!zenMode && trailsEnabled) {
                 trailRenderer.startStream(it)
                 trailLeadIn.begin(pid, first.first, first.second, first.third)
@@ -2510,7 +2570,7 @@ class KeyboardView @JvmOverloads constructor(
                         dropChordLabels(ChordTrigger.SPACE)
                     }
                 }
-                ROUTE_BACKSPACE -> backspaceController.onMove(x, ev.eventTime)
+                ROUTE_BACKSPACE -> moveBackspace(pid, x, y, ev.eventTime)
                 // Off the key, the hold stops and the lift sends nothing, as a press slid away.
                 ROUTE_REPEAT -> if (!repeatLeft && keyRects.getOrNull(downKeyByPointer[pid])?.contains(x, y) == false) {
                     repeatLeft = true
@@ -2573,7 +2633,11 @@ class KeyboardView @JvmOverloads constructor(
                 edgeSwipeBindings,
                 // Shift is no letter, so the engine never counted its contacts: the letters
                 // a touch on it crossed stand in (ShiftSwipe).
-                if (shiftSwipe.isTracking(pid)) 1 + shiftSwipe.lettersCrossed else engine?.contactCount(pid) ?: 1,
+                when {
+                    shiftSwipe.isTracking(pid) -> 1 + shiftSwipe.lettersCrossed
+                    backspaceSwipe.isTracking(pid) -> 1 + backspaceSwipe.lettersCrossed
+                    else -> engine?.contactCount(pid) ?: 1
+                },
             )
         }
         // An armed hold's lift opens its menu instead of typing; the route is then spent, so the
@@ -2648,6 +2712,11 @@ class KeyboardView @JvmOverloads constructor(
                 if (shortcut != null) {
                     backspaceController.cancel()
                     listener?.onEdgeSwipe(shortcut)
+                } else if (backspaceSwipe.isTracking(pid) && backspaceSwipe.spent) {
+                    // Refused as a slide and never a word: a stroke that did not reach the letters
+                    // deletes nothing.
+                    backspaceController.cancel()
+                    DecodeTrace.log { "  backspace lift ignored reason=${backspaceSwipe.refusal}" }
                 } else {
                     backspaceController.onUp(t)
                 }
@@ -2716,6 +2785,7 @@ class KeyboardView @JvmOverloads constructor(
             applySlideFlip()
         }
         shiftSwipe.end(pid)
+        backspaceSwipe.end(pid)
         routeByPointer[pid] = ROUTE_NONE
         chordTriggerByPointer[pid] = null
         downKeyByPointer[pid] = -1
@@ -2849,6 +2919,7 @@ class KeyboardView @JvmOverloads constructor(
             applySlideFlip()
         }
         shiftSwipe.end(pid)
+        backspaceSwipe.end(pid)
         routeByPointer[pid] = ROUTE_NONE
         chordTriggerByPointer[pid] = null
         downKeyByPointer[pid] = -1
@@ -2888,6 +2959,7 @@ class KeyboardView @JvmOverloads constructor(
         shiftPointer = -1
         applySlideFlip()
         shiftSwipe.reset()
+        backspaceSwipe.reset()
         java.util.Arrays.fill(routeByPointer, ROUTE_NONE)
         java.util.Arrays.fill(chordTriggerByPointer, null)
         java.util.Arrays.fill(downKeyByPointer, -1)

@@ -56,6 +56,12 @@ class BackspaceController(
     /** Travel per staged word, in dp; a character step is a fixed fraction of it. */
     var stepDp = DeleteSpan.DEFAULT_WORD_STEP_DP
 
+    /** Whether the slide has a unit staged now. */
+    val staging: Boolean get() = slide.units > 0
+
+    /** Whether the slide has a unit staged now. */
+    val staging: Boolean get() = slide.units > 0
+
     private var startX = 0f
     private val slide = BackspaceSlide()
     private var everStaged = false
