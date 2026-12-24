@@ -276,6 +276,12 @@ object Prefs {
     const val TRAIL_ALPHA = "pref_trail_alpha"
     /** burst | ripple | sparks | pulse | none ([com.kinetica.keyboard.ui.PressEffect]). */
     const val PRESS_EFFECT = "pref_press_effect"
+    /** Keyboard look > Motion (upstream Kinetica 4.0): a pressed key springs ([com.kinetica.keyboard.ui.KeySprings]). */
+    const val MOTION_SPRING = "pref_motion_spring"
+    /** A magnified key over each thumb ([com.kinetica.keyboard.ui.TouchPills]). */
+    const val MOTION_PILL = "pref_motion_pill"
+    /** A band on the spacebar pulsing with each word ([com.kinetica.keyboard.ui.RhythmMeter]). */
+    const val MOTION_METER = "pref_motion_meter"
     /** trail | keys | both ([com.kinetica.keyboard.ui.SwipeLook], upstream Kinetica 2.2.0). */
     const val SWIPE_LOOK = "pref_swipe_look"
     /** A line round each key (upstream Kinetica 2.2.0), [KEY_BORDER_WIDTH] dp wide. */
@@ -330,6 +336,9 @@ object Prefs {
     const val SHAPE_PATHS = "pref_shape_paths"
 
     const val RETYPE_AVOIDS_REJECTED = "pref_retype_avoids_rejected"
+
+    /** Retype again right after a retype deletes the word before, word after word (upstream 4.0). */
+    const val RETYPE_CHAIN = "pref_retype_chain"
 
     /**
      * Count where each word is typed (chat, email, search, code or other, from the field's own
@@ -965,6 +974,7 @@ object Prefs {
     const val DEFAULT_TRAIL_COLOR = "rainbow"
     const val DEFAULT_TRAIL_STYLE = "classic"
     const val DEFAULT_PRESS_EFFECT = "burst"
+    const val DEFAULT_MOTION = false
     const val DEFAULT_SWIPE_LOOK = "trail"
     const val DEFAULT_KEY_BORDERS = false
     const val DEFAULT_KEY_BORDER_WIDTH = 1
@@ -980,6 +990,7 @@ object Prefs {
      * this wait; the `chord missed` trace lines measure it.
      */
     const val DEFAULT_SPACE_CHORD_ARM_MS = 50
+    const val DEFAULT_RETYPE_CHAIN = false
     const val DEFAULT_RETYPE_AVOIDS_REJECTED = true
     const val DEFAULT_RETYPE_PENALTIES = true
     const val DEFAULT_USAGE_STATS = false

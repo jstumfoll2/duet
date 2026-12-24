@@ -175,8 +175,11 @@ internal fun retypeSpan(
     tentativeLength: Int,
     commitSpan: Int,
     wordUnderCursor: String,
+    wordBefore: Int = -1,
 ): Int = when {
     tentativeLength > 0 -> tentativeLength
+    // Before the commit: the committed word is the one the last retype already took.
+    wordBefore >= 0 -> wordBefore
     commitSpan >= 0 -> commitSpan
     else -> wordUnderCursor.length
 }
@@ -187,11 +190,24 @@ internal fun retypeSpan(
  * Takes [commitSpan], not the committed word: a word the editor no longer holds did not
  * answer, the run under the cursor did, and the trace has to say so.
  */
-internal fun retypeSource(tentativeLength: Int, commitSpan: Int): String = when {
+internal fun retypeSource(tentativeLength: Int, commitSpan: Int, wordBefore: Int = -1): String = when {
     tentativeLength > 0 -> "tentative"
+    wordBefore >= 0 -> "before"
     commitSpan >= 0 -> "commit"
     else -> "cursor"
 }
+
+/**
+ * Whether a retype goes on from the last one (upstream Kinetica 4.0): the editor holds before the
+ * cursor exactly what that retype left. Anything typed, deleted or moved since changes it, so no
+ * key path has to end the chain. [tailAfterLast] is null when the last retype deleted nothing.
+ */
+internal fun retypeChains(tailNow: CharSequence?, tailAfterLast: String?): Boolean =
+    tailNow != null && tailAfterLast != null && tailNow.toString() == tailAfterLast
+
+/** What [retypeChains] compares against: [before] less the [span] a retype deletes, at [keep] chars. */
+internal fun retypeTailAfter(before: CharSequence, span: Int, keep: Int): String =
+    before.toString().dropLast(span).takeLast(keep)
 
 /**
  * How long an undecodable buffer stays open: twice the swipe delay, never under

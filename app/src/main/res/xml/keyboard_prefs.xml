@@ -525,6 +525,12 @@
                     android:summary="@string/pref_retype_avoids_summary"
                     android:defaultValue="true" />
                 <SwitchPreferenceCompat
+                    android:key="pref_retype_chain"
+                    android:title="@string/pref_retype_chain_title"
+                    app:singleLineTitle="false"
+                    android:summary="@string/pref_retype_chain_summary"
+                    android:defaultValue="false" />
+                <SwitchPreferenceCompat
                     android:key="pref_field_learning"
                     android:title="@string/pref_field_learning_title"
                     app:singleLineTitle="false"
@@ -788,6 +794,36 @@
                     app:singleLineTitle="false"
                     android:summary="@string/pref_zen_summary"
                     android:defaultValue="false" />
+                <!-- Upstream Kinetica 4.0 Look > Motion: each effect a switch, off by default. -->
+                <PreferenceScreen
+                    android:key="pref_group_motion"
+                    android:title="@string/pref_group_motion_title"
+                    app:singleLineTitle="false"
+                    android:summary="@string/pref_group_motion_summary">
+                    <SwitchPreferenceCompat
+                        android:key="pref_motion_spring"
+                        android:title="@string/pref_motion_spring_title"
+                        app:singleLineTitle="false"
+                        android:summary="@string/pref_motion_spring_summary"
+                        android:defaultValue="false" />
+                    <SwitchPreferenceCompat
+                        android:key="pref_motion_pill"
+                        android:title="@string/pref_motion_pill_title"
+                        app:singleLineTitle="false"
+                        android:summary="@string/pref_motion_pill_summary"
+                        android:defaultValue="false" />
+                    <SwitchPreferenceCompat
+                        android:key="pref_motion_meter"
+                        android:title="@string/pref_motion_meter_title"
+                        app:singleLineTitle="false"
+                        android:summary="@string/pref_motion_meter_summary"
+                        android:defaultValue="false" />
+                    <Preference
+                        android:key="pref_motion_note"
+                        android:summary="@string/pref_motion_note"
+                        android:persistent="false"
+                        android:selectable="false" />
+                </PreferenceScreen>
             </PreferenceCategory>
             <PreferenceCategory android:title="@string/pref_cat_feedback">
                 <SwitchPreferenceCompat

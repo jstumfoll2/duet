@@ -153,7 +153,7 @@ class DictionarySettingsActivity : AppCompatActivity() {
         dictionaryWordsCache.getOrPut(lang) {
             val override = DictionaryStore.wordlistOverride(this, lang)
             try {
-                val stream = if (override.exists()) override.inputStream() else assets.open("dictionaries/${lang}_wordlist.txt")
+                val stream = if (DictionaryStore.opensOverride(this, lang)) override.inputStream() else assets.open("dictionaries/${lang}_wordlist.txt")
                 stream.bufferedReader().useLines { PersonalWordRows.dictionaryWords(it) }
             } catch (e: IOException) {
                 emptySet()
@@ -535,6 +535,25 @@ class DictionarySettingsActivity : AppCompatActivity() {
         }
     }
 
+    /** Writes [add] into [lang] off the main thread, tells the keyboard to reload, then [then]. */
+    private fun addLearnedWord(lang: String, add: LearnedWordAdd.Add, then: () -> Unit) {
+        val now = System.currentTimeMillis()
+        io.execute {
+            try {
+                LearnedWordAdd.write(KineticaDb.get(this).userWords(), lang, add, now)
+            } catch (e: RuntimeException) {
+                toastLater(R.string.dict_db_error)
+                return@execute
+            }
+            main.post {
+                bumpGeneration()
+                if (isDestroyed) return@post
+                Toast.makeText(this, getString(R.string.dict_words_added, add.display ?: add.word, add.count), Toast.LENGTH_SHORT).show()
+                then()
+            }
+        }
+    }
+
     private fun labelFor(row: Pair<String, Int>): String = when (PersonalWordRows.rowState(row.second)) {
         PersonalWordRows.RowState.SUGGESTED ->
             resources.getQuantityString(R.plurals.dict_word_row_suggested, row.second, row.first, row.second)
@@ -637,9 +656,23 @@ class DictionarySettingsActivity : AppCompatActivity() {
         )
         list.adapter = adapter
 
+        // Add a word by hand, with its capitals (upstream Kinetica 4.0): suggested at the next load.
+        val addField = EditText(this).apply {
+            setHint(R.string.dict_words_add_hint)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        val addButton = android.widget.Button(this).apply { setText(R.string.dict_words_add) }
+        val addRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(addField, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(addButton)
+        }
         val view = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(help)
+            addView(addRow)
             addView(orderPick)
             if (learned.size < allRows.size) addView(showAll)
             if (allRows.any { it.capital != null }) addView(capitalsBox)
@@ -666,6 +699,22 @@ class DictionarySettingsActivity : AppCompatActivity() {
             val word = shown[which].first
             if (!checked.remove(word)) checked.add(word)
             repaintChecks()
+        }
+        addButton.setOnClickListener {
+            val (add, problem) = LearnedWordAdd.read(addField.text?.toString() ?: "")
+            when (problem) {
+                LearnedWordAdd.Problem.BLANK -> return@setOnClickListener
+                LearnedWordAdd.Problem.NOT_A_WORD -> {
+                    addField.error = getString(R.string.dict_words_add_not_a_word)
+                    return@setOnClickListener
+                }
+                LearnedWordAdd.Problem.COUNT -> return@setOnClickListener
+                null -> Unit
+            }
+            addLearnedWord(lang, add!!) {
+                dialog.dismiss()
+                showPersonalWords(lang, label)
+            }
         }
         // Ticks on rows the query or the box now hides are kept, so a user can filter, tick,
         // filter again and delete the lot in one action.

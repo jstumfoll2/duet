@@ -163,7 +163,7 @@ class KineticaSpellChecker : SpellCheckerService() {
             }
             val learned = DictionaryLoader.userWordsForMerge(rows.map { it.word to it.frequency })
             val override = DictionaryStore.wordlistOverride(context, lang)
-            val stream = if (override.exists()) override.inputStream() else context.assets.open("dictionaries/${lang}_wordlist.txt")
+            val stream = if (DictionaryStore.opensOverride(context, lang)) override.inputStream() else context.assets.open("dictionaries/${lang}_wordlist.txt")
             stream.bufferedReader().use {
                 DictionaryLoader.load(
                     it,

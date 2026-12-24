@@ -1,6 +1,7 @@
 package com.kinetica.keyboard.data
 
 import android.content.Context
+import com.kinetica.keyboard.engine.KineticaConstants
 import java.io.File
 import org.json.JSONException
 import org.json.JSONObject
@@ -25,6 +26,21 @@ object DictionaryStore {
 
     fun wordlistOverride(context: Context, lang: String): File =
         File(dir(context), "${lang}_wordlist.txt")
+
+    /**
+     * Whether a load opens [lang]'s import: it exists and adds no more words than the cap. An
+     * import made before the cap (upstream Kinetica 4.0's ImportGuard) could run the keyboard out
+     * of memory at every start, so one over it is left closed until it is imported again.
+     */
+    fun opensOverride(context: Context, lang: String): Boolean =
+        wordlistOverride(context, lang).exists() &&
+            ImportCap.opens(readInfo(context, lang)?.added, KineticaConstants.IMPORT_MAX_ADDED_ROWS)
+
+    /** The import cap's rule, pure for the JVM tests. */
+    object ImportCap {
+        /** An import with no info opens; one whose [added] words pass [cap] does not. */
+        fun opens(added: Int?, cap: Int): Boolean = added == null || added <= cap
+    }
 
     /**
      * Replaces [lang]'s override with [text] atomically: written to a side file, synced, then
