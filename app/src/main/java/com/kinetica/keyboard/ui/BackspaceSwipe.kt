@@ -20,7 +20,8 @@ import kotlin.math.sqrt
  *  - Alone. A touch that lands while the other thumb is drawing a word, or within
  *    [MID_WORD_MS] of its lift, is part of that word ([locked]): it never slides.
  *
- * A refused touch is handed to the gesture engine once it reaches a letter, from the first sample
+ * A refused touch is handed to the gesture engine once it has gone further over the letters than a
+ * flick does ([FLICK_LETTERS], [FLICK_MAX_KW]), from the first sample
  * that lay on one, with the samples since replayed, as [ShiftSwipe] does for shift. A refused touch
  * that never reaches a letter deletes nothing at lift: it was not a tap.
  */
@@ -101,7 +102,8 @@ class BackspaceSwipe {
         }
         if (refusal == null) return Verdict.SLIDE
         if (travel > slopPx) spent = true
-        return if (onLetter && firstLetter >= 0 && travel >= HANDOVER_KW * letterWidthPx) Verdict.HANDOVER else Verdict.REFUSED
+        val word = onLetter && firstLetter >= 0 && letterWidthPx > 0f && handsOver(letters.size, travel / letterWidthPx)
+        return if (word) Verdict.HANDOVER else Verdict.REFUSED
     }
 
     /** The samples from the first one on a letter on: (x, y, t). Empty if none. */
@@ -131,8 +133,20 @@ class BackspaceSwipe {
         /** How far a staged slide may climb toward the letters, in key widths (a row is ~1.4). */
         const val MAX_RISE_KW = 1.0f
 
-        /** Travel, in key widths, a refused touch needs on a letter before it becomes a stroke. */
-        const val HANDOVER_KW = 0.5f
+        /**
+         * Letters a flick off backspace may cross and still be backspace's own swipe (up types
+         * `!` or the user's binding). A flick up lands on the key above and maybe one more, so a
+         * refused touch becomes a word only past this, as shift's does ([ShiftSwipe.FLICK_LETTERS]).
+         * Handing over sooner took the flick to the letters and lost its shortcut (owner report,
+         * 2026-12-24, after PR #201).
+         */
+        const val FLICK_LETTERS = ShiftSwipe.FLICK_LETTERS
+
+        /** Key widths a flick off backspace travels at most before it reads as a word. */
+        const val FLICK_MAX_KW = ShiftSwipe.FLICK_MAX_KW
+
+        /** Whether a refused touch that crossed [letters] letters and is [travelKw] from its down is a word. */
+        fun handsOver(letters: Int, travelKw: Float): Boolean = ShiftSwipe.handsOver(letters, travelKw)
 
         /** A backspace landing this soon after a letter stroke's lift is part of the word. */
         const val MID_WORD_MS = 150L
