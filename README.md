@@ -153,6 +153,10 @@ F-Droid.
   (`tofeel`) become the two words; backspace right after puts back what you typed.
 - **Words started from the spacebar.** A thumb that lands on the spacebar and rises onto the
   letters draws its word instead of typing a space and losing those letters.
+- **Words started on backspace.** The backspace slide deletes only when it is meant: it has to run
+  along the bottom row (no steeper than about 35 degrees), and it is off while the other thumb is
+  drawing a word. A stroke that lands on backspace and heads up the board types its word instead
+  of deleting one or two.
 - **Apostrophes, Nintype style.** Swipe out to the apostrophe key and back mid-word
   (`w-e-'-r-e`) for "we're"; the trip is cut out of the path before it is decoded. A stroke can
   also end on the key: `h-o` then down to `'` for "who's", or `i` straight to `'` (with `v-e` on
