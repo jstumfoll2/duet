@@ -24,14 +24,33 @@ class LearnedCapitalLoaderTest {
 
     @Test
     fun aSettledCapitalLeadsItsWord() {
-        val d = load(listOf("dennis" to 2000), mapOf("dennis" to LearnedCase("Dennis", 2)))
+        val d = load(listOf("dennis" to 2000), mapOf("dennis" to LearnedCase("Dennis", 3)))
         assertEquals("Dennis", spellings(d, "dennis").first())
+    }
+
+    @Test
+    fun twoVotesOnAListWordOfferItSecond() {
+        // One stray pair of capitals (a label, a title) must not capitalize a list word everywhere.
+        val d = load(listOf("dennis" to 2000), mapOf("dennis" to LearnedCase("Dennis", 2)))
+        assertEquals(listOf("dennis", "Dennis"), spellings(d, "dennis"))
+    }
+
+    @Test
+    fun twoVotesLeadAWordOnlyLearningHolds() {
+        val d = load(listOf("kubectl" to 2000), mapOf("kubectl" to LearnedCase("Kubectl", 2)))
+        assertEquals("Kubectl", spellings(d, "kubectl").first())
+    }
+
+    @Test
+    fun aCaseSetByHandLeadsEvenACommonWord() {
+        val d = load(listOf("is" to 5000), mapOf("is" to LearnedCase("Is", KineticaConstants.CASE_VOTES_LOCKED)))
+        assertEquals("Is", spellings(d, "is").first())
     }
 
     @Test
     fun theLowercaseWordStaysOfferedBehindIt() {
         // `mark` is a word as well as a name: the user's capital leads it and does not replace it.
-        val d = load(listOf("mark" to 3000), mapOf("mark" to LearnedCase("Mark", 2)))
+        val d = load(listOf("mark" to 3000), mapOf("mark" to LearnedCase("Mark", 3)))
         assertEquals(listOf("Mark", "mark"), spellings(d, "mark"))
     }
 

@@ -27,8 +27,33 @@ class LoadedDictionary(
  */
 object DictionaryLoader {
 
-    /** The capital a learned word is written with, and its votes (`UserWord.caseVotes`). */
-    data class LearnedCase(val display: String, val votes: Int)
+    /**
+     * The capital a learned word is written with, and its votes (`UserWord.caseVotes`). A case set
+     * by hand is [locked]; its display may be the lowercase word, which then leads over any capital.
+     */
+    data class LearnedCase(val display: String, val votes: Int) {
+        val locked: Boolean get() = votes == KineticaConstants.CASE_VOTES_LOCKED
+
+        /**
+         * Where [display] stands against its word's other spellings (upstream Kinetica 4.0). A word
+         * the bundled list holds lowercase ([listWord]) needs more votes to lead, and is offered second
+         * below that: one stray capital pair (a label, a title) must not capitalize a common word.
+         */
+        fun tier(listWord: Boolean): CapitalTier = when {
+            locked -> CapitalTier.LEADS
+            votes >= if (listWord) KineticaConstants.LEARNED_CAPITAL_LIST_MIN_VOTES else KineticaConstants.LEARNED_CAPITAL_MIN_VOTES ->
+                CapitalTier.LEADS
+            listWord && votes >= KineticaConstants.LEARNED_CAPITAL_MIN_VOTES -> CapitalTier.SECOND
+            else -> CapitalTier.NONE
+        }
+    }
+
+    /** A learned capital leads its word, is offered behind its lowercase, or is not offered. */
+    enum class CapitalTier { LEADS, SECOND, NONE }
+
+    /** Stored votes read back from a file: a lock kept, anything else clamped to the range. */
+    fun storedCaseVotes(votes: Int): Int =
+        if (votes == KineticaConstants.CASE_VOTES_LOCKED) votes else votes.coerceIn(KineticaConstants.CASE_VOTES_LOW, KineticaConstants.CASE_VOTES_HIGH)
 
     /**
      * Lines of "word&lt;TAB&gt;count". Invalid lines are skipped, not fatal.
@@ -98,15 +123,29 @@ object DictionaryLoader {
             if (lower !in bundledSpellings) ownWords.add(lower)
             val variants = bundledCases[lower].orEmpty()
             val case = cases[lower]?.takeIf {
-                it.votes >= KineticaConstants.LEARNED_CAPITAL_MIN_VOTES && it.display.lowercase() == lower &&
-                    !commonLowercase(countByDisplay[lower], bundledMax)
+                it.display.lowercase() == lower && (it.locked || !commonLowercase(countByDisplay[lower], bundledMax))
             }
+            val tier = case?.tier(listWord = lower in variants) ?: CapitalTier.NONE
             val target = when {
                 // The user's settled capital leads: one count above the strongest spelling of the
                 // word, which stays behind it as a form, so `mark` is still offered under `Mark`.
-                case != null -> {
+                tier == CapitalTier.LEADS && case != null -> {
                     val strongest = variants.maxOfOrNull { countByDisplay[it] ?: 0 } ?: 0
-                    countByDisplay[case.display] = maxOf(countByDisplay[case.display] ?: 0, strongest) + count
+                    val lead = maxOf(countByDisplay[case.display] ?: 0, strongest) + count
+                    countByDisplay[case.display] = lead
+                    // On a list's scale one learned count is no frequency byte: `Will` would tie
+                    // `will`. The other spellings go behind it, as a second capital goes behind.
+                    val behind = (lead * KineticaConstants.LEARNED_CAPITAL_SECOND_SHARE).toInt()
+                    for (v in variants) if (v != case.display) countByDisplay[v] = minOf(countByDisplay[v] ?: 0, behind)
+                    continue
+                }
+                // A list word's capital short of its bar: the count stays on the lowercase, the
+                // capital goes in behind it, so a pick of either is a vote that moves them.
+                tier == CapitalTier.SECOND && case != null -> {
+                    val lowercase = (countByDisplay[lower] ?: 0) + count
+                    countByDisplay[lower] = lowercase
+                    val second = (lowercase * KineticaConstants.LEARNED_CAPITAL_SECOND_SHARE).toInt()
+                    countByDisplay[case.display] = maxOf(countByDisplay[case.display] ?: 0, second)
                     continue
                 }
                 // Learned lowercase, held only with a capital, a German noun: the count goes to

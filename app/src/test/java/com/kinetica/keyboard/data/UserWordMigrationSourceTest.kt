@@ -24,11 +24,21 @@ class UserWordMigrationSourceTest {
     private val db = source("KineticaDb.kt")
 
     @Test
-    fun theSchemaIsVersionEightWithTheStepRegistered() {
-        assertTrue(db.contains("const val VERSION = 8"))
+    fun theSchemaIsVersionNineWithTheStepsRegistered() {
+        assertTrue(db.contains("const val VERSION = 9"))
         assertTrue(db.contains("Migration(7, 8)"))
+        assertTrue(db.contains("Migration(8, 9)"))
         val registered = db.substringAfter(".addMigrations(").substringBefore(")")
         assertTrue(registered, registered.contains("MIGRATION_7_8"))
+        assertTrue(registered, registered.contains("MIGRATION_8_9"))
+    }
+
+    @Test
+    fun theNextPassTableMatchesTheEntity() {
+        assertTrue(db.contains("CREATE TABLE IF NOT EXISTS next_passes"))
+        assertTrue(db.contains("PRIMARY KEY(prev, next, lang)"))
+        val entity = source("NextPass.kt")
+        assertTrue(entity.contains("tableName = \"next_passes\", primaryKeys = [\"prev\", \"next\", \"lang\"]"))
     }
 
     @Test

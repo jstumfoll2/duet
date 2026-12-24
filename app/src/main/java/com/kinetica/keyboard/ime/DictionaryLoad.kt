@@ -5,6 +5,7 @@ import android.util.Log
 import com.kinetica.keyboard.data.BundledDictionaries
 import com.kinetica.keyboard.data.DictionaryStore
 import com.kinetica.keyboard.data.KineticaDb
+import com.kinetica.keyboard.data.NextPass
 import com.kinetica.keyboard.data.UserBigram
 import com.kinetica.keyboard.data.UserWord
 import com.kinetica.keyboard.engine.Alphabet
@@ -50,6 +51,8 @@ class DictionaryLoad(private val context: Context) {
         val bigrams: BigramTable,
         val rows: List<UserWord>,
         val pairRows: List<UserBigram>,
+        /** The idle bar's next-word passes in this language; none with phrase learning off. */
+        val passRows: List<NextPass> = emptyList(),
     ) {
         val cases: Map<String, DictionaryLoader.LearnedCase> = casesOf(rows)
     }
@@ -83,7 +86,7 @@ class DictionaryLoad(private val context: Context) {
                 DictionaryLoader.NEW_WORD_MIN_WEIGHT, casesOf(rows), vocabulary,
             )
         }
-        val primary = Language(lang, dict, bigrams(lang, dict.trie), rows, pairRows)
+        val primary = Language(lang, dict, bigrams(lang, dict.trie), rows, pairRows, passRows(lang, plan.learnPhrases))
         // Only some languages ship a two-word table; a missing asset means none.
         val trigrams = try {
             context.assets.open("dictionaries/${lang}_trigrams.txt").bufferedReader().use {
@@ -113,7 +116,7 @@ class DictionaryLoad(private val context: Context) {
                 Alphabet.forLanguage(lang), DictionaryLoader.NEW_WORD_MIN_WEIGHT, casesOf(rows),
             )
         }
-        Language(lang, dict, bigrams(lang, dict.trie), rows, pairRows)
+        Language(lang, dict, bigrams(lang, dict.trie), rows, pairRows, passRows(lang, plan.learnPhrases))
     } catch (e: IOException) {
         Log.w(TAG, "$role dictionary load failed for $lang", e)
         null
@@ -125,6 +128,13 @@ class DictionaryLoad(private val context: Context) {
         withoutStrayLetters(KineticaDb.get(context).userWords().topN(lang, USER_DICT_LIMIT), lang)
     } catch (e: RuntimeException) {
         Log.w(TAG, "user dictionary unavailable for $lang", e)
+        emptyList()
+    }
+
+    private fun passRows(lang: String, phrases: Boolean): List<NextPass> = if (!phrases) emptyList() else try {
+        KineticaDb.get(context).nextPasses().recent(lang, USER_PAIR_LIMIT)
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "next-word passes unavailable for $lang", e)
         emptyList()
     }
 

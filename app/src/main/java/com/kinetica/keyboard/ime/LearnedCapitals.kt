@@ -1,5 +1,6 @@
 package com.kinetica.keyboard.ime
 
+import com.kinetica.keyboard.engine.DictionaryLoader.CapitalTier
 import com.kinetica.keyboard.engine.DictionaryLoader.LearnedCase
 import com.kinetica.keyboard.engine.KineticaConstants
 import com.kinetica.keyboard.keys.AutoCapitalization
@@ -56,6 +57,8 @@ internal fun caseVote(
 internal fun nextCase(old: LearnedCase?, case: CaseVote): LearnedCase? {
     val low = KineticaConstants.CASE_VOTES_LOW
     val high = KineticaConstants.CASE_VOTES_HIGH
+    // A case set by hand takes no vote: only the hand that set it changes it.
+    if (old != null && old.locked) return null
     return when {
         case.vote == 0 -> null
         case.vote < 0 -> old?.copy(votes = (old.votes - 1).coerceIn(low, high))
@@ -67,13 +70,28 @@ internal fun nextCase(old: LearnedCase?, case: CaseVote): LearnedCase? {
     }
 }
 
-/** Whether a learned capital leads its word. */
+/**
+ * Whether [word] is a spelling the dictionary holds as written, for [caseVote]: [holdsExactly]
+ * asks the trie, which also holds the word's [learned] capital as a form. That one is the user's,
+ * so picking it from behind its lowercase is a vote (upstream Kinetica 4.0).
+ */
+internal fun heldAsWritten(word: String, holdsExactly: Boolean, learned: String?): Boolean =
+    holdsExactly && word != learned
+
+/** Whether a learned capital has standing: it leads a new word, or is offered behind a list word. */
 internal fun settled(case: LearnedCase?): Boolean =
     case != null && case.votes >= KineticaConstants.LEARNED_CAPITAL_MIN_VOTES
 
-/** Whether the capital the decode leads with differs between [old] and [new]. */
+/** [case]'s tier; none for no capital. */
+internal fun tierOf(case: LearnedCase?, listWord: Boolean): CapitalTier = case?.tier(listWord) ?: CapitalTier.NONE
+
+/**
+ * Whether the load would place [old] and [new] differently, for a list word or a new one alike:
+ * the vote does not know which the word is, and a reload too many is cheap.
+ */
 internal fun leadChanged(old: LearnedCase?, new: LearnedCase?): Boolean =
-    settled(old) != settled(new) || (settled(new) && new?.display != old?.display)
+    tierOf(old, false) != tierOf(new, false) || tierOf(old, true) != tierOf(new, true) ||
+        (tierOf(new, true) != CapitalTier.NONE && new?.display != old?.display)
 
 /**
  * The learned capital a tapped [word] takes, or null: written all lowercase, and its capital
@@ -81,8 +99,8 @@ internal fun leadChanged(old: LearnedCase?, new: LearnedCase?): Boolean =
  * and so does one of the language's most common words ([common]), whatever votes it holds from
  * before the rule.
  */
-internal fun learnedCapital(word: String, learned: LearnedCase?, common: Boolean = false): String? {
-    if (common || !settled(learned) || learned == null) return null
+internal fun learnedCapital(word: String, learned: LearnedCase?, common: Boolean = false, listWord: Boolean = false): String? {
+    if (learned == null || (common && !learned.locked) || learned.tier(listWord) != CapitalTier.LEADS) return null
     if (word != word.lowercase() || learned.display.lowercase() != word || learned.display == word) return null
     return learned.display
 }
