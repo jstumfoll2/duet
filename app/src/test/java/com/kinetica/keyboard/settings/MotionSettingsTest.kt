@@ -10,14 +10,14 @@ class MotionSettingsTest {
 
     @Test
     fun anUntouchedKeyboardHasNoMotion() {
-        assertEquals(Motion(), KeyboardConfig.from(MapPrefs(emptyMap())).motion)
+        assertEquals(Motion(), MapPrefs.config().motion)
     }
 
     @Test
     fun eachSwitchTurnsOnItsOwnEffect() {
-        val on = KeyboardConfig.from(MapPrefs(mapOf(Prefs.MOTION_SPRING to true, Prefs.MOTION_METER to true))).motion
+        val on = MapPrefs.config(mapOf(Prefs.MOTION_SPRING to true, Prefs.MOTION_METER to true)).motion
         assertEquals(Motion(spring = true, meter = true), on)
-        assertEquals(Motion(pill = true), KeyboardConfig.from(MapPrefs(mapOf(Prefs.MOTION_PILL to true))).motion)
+        assertEquals(Motion(pill = true), MapPrefs.config(mapOf(Prefs.MOTION_PILL to true)).motion)
     }
 
     @Test
