@@ -831,6 +831,7 @@
     <string name="emoji_search_close">Back to emoji tabs</string>
     <string name="emoji_search_none">No emoji found</string>
     <string name="emoji_skin_tone">Skin tone</string>
+    <string name="emoji_kaomoji">Kaomoji</string>
 
     <string name="pref_theme_mode_title">Keyboard theme</string>
     <string name="pref_theme_brightness_title">Light or dark</string>

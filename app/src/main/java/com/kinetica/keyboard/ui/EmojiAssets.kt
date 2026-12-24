@@ -27,6 +27,19 @@ class EmojiAssets(private val context: Context) {
         read("emoji/emoji.tsv") { EmojiCatalog.parse(it, ::canDraw) } ?: EmojiCatalog(emptyList())
     }
 
+    /**
+     * The kaomoji (from upstream Kinetica 4.0): text, not emoji, so checked a character at a
+     * time, never as one glyph. Searched in English on their own lines' words.
+     */
+    val kaomoji: EmojiCatalog by lazy {
+        read("emoji/kaomoji.tsv") { EmojiCatalog.parse(it) { t -> EmojiCatalog.drawsAsText(t, ::canDraw) } }
+            ?: EmojiCatalog(emptyList())
+    }
+
+    val kaomojiWords: List<EmojiCatalog.Words> by lazy { kaomoji.ownWords() }
+
+    fun isKaomoji(text: String): Boolean = text in kaomoji.texts
+
     private val words = HashMap<String, List<EmojiCatalog.Words>>()
 
     /** One language's words, loaded on its first search; a language without a file has none. */

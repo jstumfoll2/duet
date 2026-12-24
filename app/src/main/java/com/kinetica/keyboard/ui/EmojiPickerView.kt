@@ -35,7 +35,17 @@ class EmojiPickerView(
     /** One emoji of the set, or a recent the set no longer carries (no words, index -1). */
     private class Emoji(val ch: String, val index: Int)
 
-    private class Category(val name: String, val icon: String, val emoji: List<Emoji>)
+    /**
+     * A tab. [kaomoji] marks the one tab of text faces: three to a row, under a heading per
+     * group, never toned.
+     */
+    private class Category(
+        val name: String,
+        val icon: String,
+        val emoji: List<Emoji>,
+        val kaomoji: Boolean = false,
+        val sections: List<Pair<String, List<Emoji>>> = emptyList(),
+    )
 
     private val categories: List<Category>
     private val tabsScroll = HorizontalScrollView(context)
@@ -90,6 +100,12 @@ class EmojiPickerView(
     private val byChar = HashMap<String, Emoji>()
     private var recentEntries: List<Emoji> = emptyList()
 
+    /** The kaomoji this user picks most, shown first in the Kaomoji tab, not in the emoji one. */
+    private var kaomojiRecents: List<Emoji> = emptyList()
+
+    /** The Kaomoji tab, last in [categories]; null when the asset is missing. */
+    private var kaomojiTab: Category? = null
+
     /**
      * The emoji this user picks most, best first, from [EmojiRecents].
      *
@@ -104,8 +120,16 @@ class EmojiPickerView(
             // Filtered like the asset is: a recent picked on another device, or before a
             // system update removed a font, must not come back as a tofu box. Stored plain,
             // so a recent shows in today's tone.
-            recentEntries = value.map { EmojiTone.strip(it) }.distinct().filter { canDraw(it) }
+            // Kaomoji are runs of glyphs, so they never pass the one-glyph check; they are kept
+            // apart and lead their own tab instead.
+            val (kao, emo) = value.partition { assets.isKaomoji(it) }
+            recentEntries = emo.map { EmojiTone.strip(it) }.distinct().filter { canDraw(it) }
                 .map { byChar[it] ?: Emoji(it, -1) }
+            val kaoEntries = kao.distinct().map { byChar[it] ?: Emoji(it, -1) }
+            if (kaoEntries.map { it.ch } != kaomojiRecents.map { it.ch }) {
+                kaomojiRecents = kaoEntries
+                kaomojiTab?.let { grids.remove(it) }
+            }
             rebuildTabs()
             showCategory(shownCategory.coerceIn(0, (panels().size - 1).coerceAtLeast(0)))
         }
@@ -145,6 +169,7 @@ class EmojiPickerView(
     init {
         orientation = VERTICAL
         categories = loadCategories()
+        kaomojiTab = categories.lastOrNull()?.takeIf { it.kaomoji }
         for (cat in categories) for (e in cat.emoji) byChar.putIfAbsent(e.ch, e)
 
         toneStrip.visibility = GONE
@@ -216,7 +241,7 @@ class EmojiPickerView(
             val tab = TextView(context).apply {
                 text = cat.icon
                 contentDescription = cat.name
-                textSize = 22f
+                textSize = if (cat.kaomoji) 14f else 22f
                 gravity = Gravity.CENTER
                 setPadding(dp(10), dp(6), dp(10), dp(6))
                 setTextColor(theme.keyText)
@@ -285,8 +310,35 @@ class EmojiPickerView(
      * Never throws: an empty picker is an inconvenience, a dead IME leaves the user unable to
      * type, and a malformed asset must not take the service down.
      */
-    private fun loadCategories(): List<Category> =
-        assets.catalog.groups.map { g -> Category(g.name, g.icon, g.entries.map { Emoji(it.ch, it.index) }) }
+    private fun loadCategories(): List<Category> {
+        val emoji = assets.catalog.groups.map { g -> Category(g.name, g.icon, g.entries.map { Emoji(it.ch, it.index) }) }
+        val kao = assets.kaomoji
+        if (kao.groups.isEmpty()) return emoji
+        val sections = kao.groups.map { g -> g.name to g.entries.map { Emoji(it.ch, it.index) } }
+        val tab = Category(
+            context.getString(R.string.emoji_kaomoji),
+            KAOMOJI_ICON,
+            sections.flatMap { it.second },
+            kaomoji = true,
+            sections = sections,
+        )
+        return emoji + tab
+    }
+
+    /** One kaomoji's cell: plain text, shrunk to fit its third of the row, sent as is. */
+    private fun kaomojiCell(text: String): TextView = TextView(context).apply {
+        this.text = text
+        textSize = 16f
+        gravity = Gravity.CENTER
+        maxLines = 1
+        setPadding(dp(2), dp(10), dp(2), dp(10))
+        setTextColor(theme.keyText)
+        setAutoSizeTextTypeUniformWithConfiguration(9, 16, 1, TypedValue.COMPLEX_UNIT_SP)
+        setOnClickListener {
+            hideToneStrip()
+            onEmoji(text)
+        }
+    }
 
     /**
      * One emoji's cell, in the user's tone. A tap sends it; a long press on one that takes a
@@ -489,7 +541,15 @@ class EmojiPickerView(
             // English always: the hand-written words (lol, rofl) are English. A language's words
             // load on its first search; most sessions never search.
             val langs = (languages() + ENGLISH).distinct().map { assets.words(it) }
-            EmojiSearch.rank(query.toString(), assets.catalog.entries, langs, uses).map { it.ch }
+            EmojiSearch.rank(query.toString(), assets.catalog.entries, langs, uses).map { it.ch } +
+                // Kaomoji after the emoji: their words are English and coarser, so an emoji's
+                // own name stays first; a word only kaomoji carry (shrug, flip) finds them.
+                EmojiSearch.rank(
+                    query.toString(),
+                    assets.kaomoji.entries,
+                    listOf(assets.kaomojiWords),
+                    kaomojiRecents.withIndex().associate { (i, e) -> e.ch to kaomojiRecents.size - i },
+                ).map { it.ch }
         }
         resultsRow.removeAllViews()
         resultsScroll.scrollTo(0, 0)
@@ -505,10 +565,16 @@ class EmojiPickerView(
             return
         }
         for (ch in found) {
-            resultsRow.addView(
-                emojiCell(ch, 26f).apply { setPadding(dp(8), dp(6), dp(8), dp(6)) },
-                LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT),
-            )
+            val cell = if (assets.isKaomoji(ch)) {
+                kaomojiCell(ch).apply {
+                    setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+                    textSize = 16f
+                    setPadding(dp(10), dp(12), dp(10), dp(12))
+                }
+            } else {
+                emojiCell(ch, 26f).apply { setPadding(dp(8), dp(6), dp(8), dp(6)) }
+            }
+            resultsRow.addView(cell, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
     }
 
@@ -522,6 +588,7 @@ class EmojiPickerView(
     }
 
     private fun buildGrid(shown: Category): LinearLayout {
+        if (shown.kaomoji) return buildKaomojiGrid(shown)
         val grid = LinearLayout(context).apply { orientation = VERTICAL }
         val perRow = COLUMNS
         var row: LinearLayout? = null
@@ -542,8 +609,47 @@ class EmojiPickerView(
         return grid
     }
 
+    /**
+     * The Kaomoji tab: the user's most picked first, then each group under its name, three to a
+     * row (the asset's column count), every row padded to keep the cells equal.
+     */
+    private fun buildKaomojiGrid(shown: Category): LinearLayout {
+        val grid = LinearLayout(context).apply { orientation = VERTICAL }
+        val sections = if (kaomojiRecents.isEmpty()) {
+            shown.sections
+        } else {
+            listOf(context.getString(R.string.emoji_recent) to kaomojiRecents) + shown.sections
+        }
+        val perRow = assets.kaomoji.groups.firstOrNull()?.columns ?: KAOMOJI_COLUMNS
+        for ((title, items) in sections) {
+            if (items.isEmpty()) continue
+            grid.addView(
+                TextView(context).apply {
+                    text = title
+                    textSize = 12f
+                    setTextColor(theme.keyHint)
+                    setPadding(dp(12), dp(8), dp(12), dp(2))
+                },
+                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+            )
+            for (chunk in items.chunked(perRow)) {
+                val row = LinearLayout(context).apply { orientation = HORIZONTAL }
+                for (e in chunk) row.addView(kaomojiCell(e.ch), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                while (row.childCount < perRow) row.addView(TextView(context), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                grid.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            }
+        }
+        return grid
+    }
+
     private companion object {
         const val COLUMNS = 8
+
+        /** The Kaomoji tab's row width when the asset names none. */
+        const val KAOMOJI_COLUMNS = 3
+
+        /** Marks the Kaomoji tab: a face of its own kind, short enough for the strip. */
+        const val KAOMOJI_ICON = "(^‿^)"
 
         /** Searched beside the enabled languages: the hand-written words are English. */
         const val ENGLISH = "en"
