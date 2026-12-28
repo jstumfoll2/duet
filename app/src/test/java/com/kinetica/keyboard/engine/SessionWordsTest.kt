@@ -29,11 +29,11 @@ class SessionWordsTest {
     @Test
     fun removeTakesBackOnlyTheLatestCommit() {
         val s = SessionWords()
-        s.add("kolby"); s.add("said"); s.add("kolby")
-        s.remove("kolby")
-        assertTrue("kolby" in s.snapshot())
-        s.remove("kolby")
-        assertFalse("kolby" in s.snapshot())
+        s.add("zorvin"); s.add("said"); s.add("zorvin")
+        s.remove("zorvin")
+        assertTrue("zorvin" in s.snapshot())
+        s.remove("zorvin")
+        assertFalse("zorvin" in s.snapshot())
     }
 
     @Test
